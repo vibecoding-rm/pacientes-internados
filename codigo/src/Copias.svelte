@@ -1,0 +1,129 @@
+<script>
+  import { tick } from 'svelte';
+  import { e, programa, elegirArchivo, reconectar, guardarCopia, restaurar, mirarRescates, recuperarBorrado } from './almacen.svelte.js';
+  import { leerCopia, comparar, nombrar, haceDias, diasEntre, fechaCorta, plural } from './logica.js';
+  let { falta, alRestaurar } = $props();
+  let guardados = $state([]), dia = $state('');
+  let ventana, titulo = $state(), guardada = $state(null), error = $state(''), copia = $state.raw(null), encima = $state(false);
+  export function abrir() { guardada = null; error = ''; copia = null; mirarRescates(); if (programa) { guardados = programa.dias(); dia = guardados.find(d => d !== e.hoy) || guardados[0] || ''; } ventana.showModal(); }
+  export const abierta = () => !!ventana?.open;
+
+  const sola = $derived(programa && e.archivo && !e.archivoError && e.archivoHora);
+  const hay = $derived(e.datos.pacientes.length > 0 && !e.roto);
+  const dias = $derived(e.datos.ultimaCopia ? diasEntre(e.datos.ultimaCopia, e.hoy) : null);
+  const cuenta = l => ({ dentro: l.filter(p => !p.alta).length, altas: l.filter(p => p.alta).length });
+  const ahora = $derived(cuenta(e.datos.pacientes));
+  const dif = $derived(copia && comparar(e.datos.pacientes, copia.datos.pacientes));
+  const igual = $derived(dif && !e.roto && !dif.salen.length && !dif.vuelven.length && !dif.cambian.length);
+
+  const foco = () => tick().then(() => titulo?.focus());
+  async function guardar() { const r = await guardarCopia(); error = r.error; if (r.nombre) { guardada = r; foco(); } }
+  const decir = iso => { const t = new Date(iso); return t.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) + ' a las ' + t.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); };
+  const poner = (datos, titulo) => { copia = { datos, titulo, n: cuenta(datos.pacientes) }; foco(); };
+  async function respaldo() { error = await elegirArchivo(); }
+  async function mirar(f) {
+    error = ''; guardada = null; encima = false;
+    if (!f) return;
+    try {
+      const { datos, hecha } = leerCopia(await f.text());
+      poner(datos, hecha ? `«${f.name}», copia hecha el ${decir(hecha)}.` : `«${f.name}», archivo del ${decir(f.lastModified)}.`);
+    } catch (x) { error = x.message; }
+  }
+  function verDia() { error = ''; try { poner(leerCopia(programa.deDia(dia)).datos, `Lista guardada en la laptop el ${fechaCorta(dia)}.`); } catch { error = 'No se pudo abrir la copia de ese día.'; } }
+  function reemplazar() {
+    error = restaurar(copia.datos);
+    if (!error) { ventana.close(); alRestaurar(); }
+  }
+</script>
+
+<dialog bind:this={ventana} aria-labelledby="tCopias">
+  <header><h2 id="tCopias" tabindex="-1" bind:this={titulo}>{copia ? 'Antes de restaurar' : 'Copias'}</h2><button onclick={() => ventana.close()}>Cerrar</button></header>
+  {#if error}<p class="aviso" role="alert">{error}</p>{/if}
+
+  {#if copia}
+    <p>{copia.titulo}</p>
+    <table>
+      <thead><tr><td></td><th scope="col">Ahora</th><th scope="col">En la copia</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Internados</th><td>{e.roto ? '?' : ahora.dentro}</td><td>{copia.n.dentro}</td></tr>
+        <tr><th scope="row">Con alta</th><td>{e.roto ? '?' : ahora.altas}</td><td>{copia.n.altas}</td></tr>
+      </tbody>
+    </table>
+    {#if e.roto}<p>La lista de esta laptop no se puede leer. La copia ocupará su lugar.</p>
+    {:else if igual}<p>La copia es igual a la lista de ahora. No hace falta restaurarla.</p>
+    {:else}
+      <ul>
+        {#if dif.salen.length}<li class="pierde"><b>{plural(dif.salen.length, 'paciente se quitará', 'pacientes se quitarán')}</b>, porque no {dif.salen.length === 1 ? 'está' : 'están'} en la copia: {nombrar(dif.salen)}.</li>{/if}
+        {#if dif.cambian.length}<li><b>{plural(dif.cambian.length, 'paciente volverá', 'pacientes volverán')} a como {dif.cambian.length === 1 ? 'estaba' : 'estaban'}</b> en la copia: {nombrar(dif.cambian)}.</li>{/if}
+        {#if dif.vuelven.length}<li><b>{plural(dif.vuelven.length, 'paciente se añadirá', 'pacientes se añadirán')}</b> desde la copia: {nombrar(dif.vuelven)}.</li>{/if}
+      </ul>
+    {/if}
+    <div class="botones"><button class={dif.salen.length && !e.roto ? 'principal' : ''} onclick={() => { copia = null; foco(); }}>No restaurar</button>{#if !igual}<button class={dif.salen.length && !e.roto ? 'riesgo' : 'principal'} onclick={reemplazar}>{dif.salen.length && !e.roto ? `Restaurar y quitar ${dif.salen.length}` : 'Restaurar esta copia'}</button>{/if}</div>
+  {:else}
+    <section class="estado" class:falta={falta && !guardada}>
+      {#if e.roto}<p class="grande">No se pudo leer la lista</p><p>Restaura aquí abajo tu última copia.</p>
+      {:else if !hay}<p class="grande">La lista está vacía</p><p>Si vienes de otra laptop, restaura aquí abajo tu copia.</p>
+      {:else if guardada}
+        <p class="grande">Copia guardada</p>
+        {#if guardada.bajada}<p>Comprueba que el archivo está en Descargas. Para tenerla a salvo:</p>
+        <ol><li>Conecta la USB y abre Descargas.</li><li>Arrastra a la USB el archivo <b>{guardada.nombre}</b>.</li></ol>
+        {:else}<p>Está en «<b>{guardada.nombre}</b>», donde la elegiste.</p>{/if}
+      {:else}
+        <div class="renglon"><div><p class="grande">{sola ? 'Respaldo al día' : dias === null ? 'Todavía no hay copia' : haceDias(dias)}</p><p>{sola ? `Copiado a las ${e.archivoHora}. Se actualiza solo con cada cambio.` : dias === null ? `${plural(e.datos.pacientes.length, 'paciente está', 'pacientes están')} solo en ${programa ? 'esta laptop' : 'este navegador'}.` : `Última copia: ${fechaCorta(e.datos.ultimaCopia)}.`}</p></div>
+          <button class="principal" onclick={guardar}>Guardar copia</button></div>
+      {/if}
+    </section>
+    <p class="suave">{programa ? 'La lista está en la base de datos de esta laptop. Una copia en la USB la salva si la laptop falla o se pierde.' : 'La lista vive en este navegador. Una copia en la USB la salva si se borra el historial o falla la laptop.'}</p>
+
+    {#if e.puedeArchivo && hay}
+      <section class="renglon otra">
+        <div><h3>Respaldo automático</h3>
+          {#if !e.archivo}<p class="suave">{programa ? 'Elige la USB una vez: cada día se guardará en ella una copia, sola y al día.' : 'Elige un archivo una vez y se actualizará solo con cada cambio.'}</p>
+          {:else if e.archivoError}<p class="error">Está parado: «{e.archivo}» no se actualiza.</p>
+          {:else}<p class="suave">{e.archivoHora ? (programa ? `En «${e.archivo}».` : `Al día en «${e.archivo}», a las ${e.archivoHora}.`) : `Se guarda en «${e.archivo}».`}</p>{/if}</div>
+        <div class="acciones">{#if e.archivo && e.archivoError}<button class="principal" onclick={reconectar}>Volver a conectar</button>{/if}<button onclick={respaldo}>{e.archivo ? (programa ? 'Cambiar carpeta' : 'Cambiar archivo') : programa ? 'Elegir USB' : 'Activar'}</button></div>
+      </section>
+    {/if}
+
+    <section class="otra">
+      <h3>Restaurar una copia</h3>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <label class="soltar" class:encima ondragover={x => { x.preventDefault(); encima = true; }} ondragleave={() => { encima = false; }} ondrop={x => { x.preventDefault(); mirar(x.dataTransfer.files[0]); }}>
+        <b>Elegir archivo</b> o arrástralo aquí. Antes de cambiar nada verás qué contiene.
+        <input class="oculto" type="file" accept=".json" onchange={x => { const f = x.currentTarget.files[0]; mirar(f); x.currentTarget.value = ''; }}></label>
+    </section>
+    {#if (e.antes && e.antes.datos.pacientes.length) || e.borrados.length || guardados.length}
+      <section class="otra">
+        <h3>Recuperar</h3>
+        {#if guardados.length}<div class="renglon rescate"><label>Cómo estaba la lista el <select bind:value={dia}>{#each guardados as d (d)}<option value={d}>{fechaCorta(d)}</option>{/each}</select></label><button onclick={verDia}>Ver ese día</button></div>{/if}
+        {#if e.antes && e.antes.datos.pacientes.length}<div class="renglon rescate"><p>Lista anterior a la restauración del {decir(e.antes.cuando)}</p><button onclick={() => poner(e.antes.datos, `Lista que había antes de restaurar, el ${decir(e.antes.cuando)}.`)}>Ver</button></div>{/if}
+        {#each e.borrados as b (b.paciente.id)}<div class="renglon rescate"><p>{b.paciente.nombre}, borrado de la lista el {decir(b.cuando)}</p><button onclick={() => { if (recuperarBorrado(b)) ventana.close(); }}>Recuperar</button></div>{/each}
+        {#if programa}<p class="suave pie">El programa guarda una copia de cada día y todos los pacientes borrados. <button class="enlace" onclick={() => programa.abrirCarpeta()}>Abrir la carpeta de datos</button></p>{/if}
+      </section>
+    {/if}
+  {/if}
+</dialog>
+
+<style>
+  dialog{border:0;border-radius:12px;padding:20px 24px 24px;width:min(600px,94vw);max-height:94vh;overflow:auto;background:var(--hoja);color:inherit}dialog::backdrop{background:#06201acc}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}h2{font-size:25px;outline:none;box-shadow:none}
+  h3{margin:0 0 2px;font-family:var(--cifra);font-size:18px;font-weight:600}
+  .estado{background:var(--salen);border-radius:10px;padding:16px 18px;margin-bottom:10px}.estado.falta{background:var(--sol);color:var(--en-sol)}
+  .falta .principal{background:var(--en-sol);border-color:var(--en-sol);color:var(--sol)}
+  .grande{font-family:var(--cifra);font-size:28px;font-weight:600;line-height:1.15;margin-bottom:3px}
+  .renglon{display:flex;gap:18px;align-items:center;justify-content:space-between}.renglon button{flex:none}
+  .acciones{display:flex;gap:8px;flex:none}
+  .otra{border-top:1px solid var(--linea);margin-top:16px;padding-top:14px}
+  ol{margin:8px 0 0;padding-left:22px}ol b{overflow-wrap:anywhere}
+  .soltar{display:block;position:relative;margin-top:8px;border:2px dashed var(--borde);border-radius:10px;padding:18px;text-align:center;cursor:pointer}.soltar b{text-decoration:underline}
+  .soltar:hover,.encima{background:var(--salen)}.encima{border-color:var(--sol)}.soltar:focus-within{outline:3px solid var(--sol);outline-offset:2px}
+  .aviso{background:var(--larga);color:var(--en-larga);border-radius:8px;padding:9px 13px;margin-bottom:12px;font-weight:600}
+  table{border-collapse:collapse;margin:14px 0;width:100%}table th{font-weight:400;text-align:left;padding:7px 0}thead th,tbody td{text-align:right!important;width:120px}
+  tbody tr{border-top:1px solid var(--linea)}tbody td{font-family:var(--cifra);font-size:25px;font-weight:600}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{overflow-wrap:anywhere}ul li{background:var(--salen);border-radius:8px;padding:9px 13px}ul .pierde{background:var(--larga);color:var(--en-larga)}
+  .rescate{margin-top:8px}.rescate p{overflow-wrap:anywhere;min-width:0}
+  select{font:inherit;color:inherit;background:var(--hoja);border:1px solid var(--borde);border-radius:6px;padding:6px 8px;margin-left:4px}.pie{font-size:14.5px;margin-top:12px}.enlace{border:0;background:none;padding:0;text-decoration:underline}
+  .riesgo{border-color:var(--hibisco);color:var(--hibisco);font-weight:600}
+  .botones{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  @media(max-width:560px){.renglon{flex-direction:column;align-items:stretch}.acciones{flex-direction:column}thead th,tbody td{width:84px}}
+</style>

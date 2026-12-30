@@ -1,0 +1,55 @@
+{
+ "name": "pacientes-yaydeling",
+ "productName": "Pacientes de Yaydeling",
+ "version": "1.0.1",
+ "description": "Pacientes internados, sin internet",
+ "author": "Pacientes de Yaydeling",
+ "private": true,
+ "main": "principal.cjs",
+ "devDependencies": {
+  "electron": "45.8.3",
+  "electron-builder": "26.18.0"
+ },
+ "scripts": {
+  "start": "electron .",
+  "test": "node --test datos.test.cjs",
+  "instalador": "electron-builder --win nsis --x64 --publish never"
+ },
+ "build": {
+  "appId": "app.pacientes.yaydeling",
+  "productName": "Pacientes de Yaydeling",
+  "electronLanguages": [
+   "es",
+   "es-419",
+   "en-US"
+  ],
+  "files": [
+   "principal.cjs",
+   "puente.cjs",
+   "datos.cjs",
+   "index.html",
+   "icono.png"
+  ],
+  "directories": {
+   "output": "salida"
+  },
+  "win": {
+   "icon": "icono.png",
+   "target": "nsis"
+  },
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false,
+   "deleteAppDataOnUninstall": false,
+   "createDesktopShortcut": "always",
+   "createStartMenuShortcut": true,
+   "shortcutName": "Pacientes de Yaydeling",
+   "runAfterFinish": true,
+   "installerLanguages": [
+    "es_ES"
+   ],
+   "language": "3082",
+   "artifactName": "Instalar Pacientes.${ext}"
+  }
+ }
+}

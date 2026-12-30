@@ -1,0 +1,18 @@
+node_modules/
+dist/
+salida/
+# Se crean al compilar
+codigo/programa/index.html
+/Pacientes.html
+*.exe
+prueba.xlsx
+# Nunca subir datos de pacientes
+USB de prueba/
+datos/
+*.db
+*.db-*
+pacientes-*.json
+Copia de pacientes*.json
+*.xlsx
+*.pdf
+codigo/Pacientes-version-anterior.html

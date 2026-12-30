@@ -1,0 +1,32 @@
+/* Verde palma, rojo hibisco y amarillo sol. */
+:root{color-scheme:light;--fondo:#e7efea;--hoja:#fff;--tinta:#12312a;--suave:#48635a;--linea:#c6d6ce;--borde:#6c867c;--nivel:#bfe0d1;--larga:#f4b3c1;--barra-larga:#f4b3c1;--en-larga:#4d0a20;--muy:#b81f48;
+--palma:#14594a;--en-palma:#fff;--hibisco:#b81f48;--en-hibisco:#fff;--banda:#114d40;--banda-texto:#f1faf5;--banda-suave:#b5d9ca;--sol:#f7c04a;--en-sol:#2b2003;--salen:#d3e7dd;
+--cifra:Bahnschrift,"DIN Alternate","Arial Narrow",sans-serif}
+:root[data-tema=noche]{color-scheme:dark;--fondo:#0d1d19;--hoja:#18302a;--tinta:#e5f1ec;--suave:#a9c2b8;--linea:#2b4a41;--borde:#6d8d82;--nivel:#235446;--larga:#6b2a3c;--barra-larga:#c9798f;--en-larga:#ffe3e9;--muy:#b32a52;
+--palma:#8fd3b7;--en-palma:#0d2a22;--hibisco:#ff93aa;--en-hibisco:#fff;--banda:#0a3329;--salen:#12382e}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+h1,h2,p{margin:0}h1,h2{font-family:var(--cifra);font-weight:600;line-height:1.15}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--borde);background:var(--hoja);border-radius:6px;padding:8px 14px}
+button:hover{border-color:var(--palma)}
+button.principal{background:var(--palma);border-color:var(--palma);color:var(--en-palma);font-weight:600}
+button.sol{background:var(--sol);border-color:var(--sol);color:var(--en-sol);font-weight:600}
+button.peligro{color:var(--hibisco)}
+:focus-visible{outline:3px solid var(--sol);outline-offset:1px;box-shadow:0 0 0 5px var(--tinta)}
+input,textarea{width:100%;color:var(--tinta);border:1px solid var(--borde);border-radius:6px;background:var(--hoja);padding:8px 11px}
+textarea{resize:vertical;min-height:68px;display:block}
+::placeholder{color:var(--suave);opacity:1}
+.error{color:var(--hibisco);font-weight:600}.suave{color:var(--suave)}
+.oculto{position:absolute;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Casillas de las dos barras laterales: paciente nuevo y ficha son la misma hoja. */
+.campos{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 10px;align-content:start}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:1/-1}
+.campos label{font-size:15px;font-weight:600;min-width:0}.campos label input,.campos label textarea{margin-top:2px;font-weight:400;font-size:17px;padding-block:5px}
+.campos label .error{font-size:14px;display:block}.campos textarea{min-height:0;field-sizing:content;max-height:150px}
+.campos .frase{font-size:14px;color:var(--suave);margin-top:-4px}
+.nota{background:var(--salen);color:var(--tinta);border-radius:6px;padding:7px 11px;font-size:14.5px}
+[aria-invalid=true]{border:2px solid var(--hibisco)}
+@page{size:A4 landscape;margin:12mm 12mm 14mm}
+@media print{html,body{height:auto;background:#fff}.todo,dialog,.aviso{display:none!important}}
