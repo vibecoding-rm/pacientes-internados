@@ -36,8 +36,8 @@ async function desinstala(archivo, exe) {
 /* Abre el programa y habla con su página por el puerto de depuración. */
 async function abre(exe, esTauri) {
   const puerto = await libre(), depura = `--remote-debugging-port=${puerto}`, inicio = Date.now();
-  const mas = esTauri ? (ensayo ? ['--prueba', `--datos=${datosTauri}`, `--antes=${datosElectron}`] : []) : [depura, ...(ensayo ? ['--prueba', `--user-data-dir=${datosElectron}`] : [])];
-  const h = spawn(exe, mas, { stdio: 'ignore', env: { ...process.env, ...(esTauri ? { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: depura } : {}) } }), fin = new Promise(r => h.on('exit', r)); abierto = h;
+  const mas = esTauri ? ['--prueba', `--datos=${datosTauri}`, `--puerto=${puerto}`] : [depura, ...(ensayo ? ['--prueba', `--user-data-dir=${datosElectron}`] : [])];
+  const h = spawn(exe, mas, { stdio: 'ignore' }), fin = new Promise(r => h.on('exit', r)); abierto = h;
   let p; for (let i = 0; i < 600 && !p && h.exitCode === null; i++) { await duerme(100); p = await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.json()).then(l => l.find(x => x.type === 'page' && /^(file:|http:\/\/tauri\.localhost)/.test(x.url)), () => null); }
   if (!p) { h.kill(); throw new Error('No abrió su página: ' + exe); }
   const w = new WebSocket(p.webSocketDebuggerUrl), m = new Map(); let n = 0; await new Promise((r, x) => { w.onopen = r; w.onerror = x; });
@@ -49,6 +49,13 @@ async function abre(exe, esTauri) {
   for (let i = 0; i < 200 && !await run(() => document.readyState === 'complete' && document.body.innerText.length > 20 && !!window.programa).catch(() => false); i++) await duerme(50);
   const cierra = async () => { w.close(); spawnSync('taskkill', ['/PID', String(h.pid)]); const r = await Promise.race([fin, duerme(20000).then(() => 'no se cerró')]); if (r !== 0) h.kill(); assert.equal(r, 0); await duerme(1000); };
   return { run, cierra, ms: Date.now() - inicio, lista: async () => JSON.parse(await run(k => window.programa.leer(k), K)) };
+}
+/* La primera vez se abre tal cual, sin opciones: debe traer la lista, seguir abierto y cerrarse bien con la X. */
+async function estrena(exe) {
+  const h = spawn(exe, ensayo ? ['--prueba', `--datos=${datosTauri}`, `--antes=${datosElectron}`] : [], { stdio: 'ignore' }), fin = new Promise(r => h.on('exit', r)); abierto = h;
+  for (let i = 0; i < 600 && h.exitCode === null && !fs.existsSync(path.join(datosTauri, 'datos', 'pacientes.db')); i++) await duerme(100);
+  await duerme(10000); assert.equal(h.exitCode, null, 'se cerró solo'); assert.ok(fs.existsSync(path.join(datosTauri, 'datos', 'pacientes.db')), 'no trajo la lista');
+  spawnSync('taskkill', ['/PID', String(h.pid)]); assert.equal(await Promise.race([fin, duerme(20000).then(() => 'no se cerró')]), 0); await duerme(1000);
 }
 const huella = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const iguales = (l, d) => { assert.equal(d.pacientes.length, l.length); for (const p of l) { const q = d.pacientes.find(x => x.id === p.id); for (const k in p) assert.deepEqual(q[k], p[k], `${p.id}.${k}`); } };
@@ -72,7 +79,7 @@ const iguales = (l, d) => { assert.equal(d.pacientes.length, l.length); for (con
 
     const base = path.join(datosElectron, 'datos', 'pacientes.db'), antes = huella(base);
     if (!ensayo) { instala(tauri); assert.ok(fs.existsSync(exeTauri)); }
-    a = await abre(eT, true); assert.equal((await a.run(() => window.programa.seguridad())).abierta, false);
+    await estrena(eT); a = await abre(eT, true); assert.equal((await a.run(() => window.programa.seguridad())).abierta, false);
     assert.equal(await a.run(f => window.programa.abrir(f), FRASE), true); iguales(l, await a.lista()); assert.ok((await a.run(() => window.programa.historial('a'))).length > 0); await a.cierra();
     assert.equal(huella(base), antes, 'la base del programa anterior no se toca'); paso(`Tauri trae la lista, pide la contraseña y no toca la original (${a.ms} ms)`);
 

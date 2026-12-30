@@ -12,7 +12,7 @@ const libre = () => new Promise(r => { const s = net.createServer().listen(0, '1
 /* Arranca el programa y se conecta a su página. Windows pausa las ventanas tapadas por otras: aquí no, para que la prueba no dependa de eso. */
 async function arrancar(c, ...mas) {
   const puerto = await libre(), inicio = Date.now(), errores = [];
-  const hijo = spawn(exe, ['--prueba', `--datos=${c.perfil}`, ...mas, ...(c.antes ? [`--antes=${c.antes}`] : []), ...(c.usb ? [`--usb=${c.usb}`, `--fuera=${c.fuera}`] : [])], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto} --disable-features=CalculateNativeWinOcclusion` }, stdio: 'inherit' });
+  const hijo = spawn(exe, ['--prueba', `--puerto=${puerto}`, `--datos=${c.perfil}`, ...mas, ...(c.antes ? [`--antes=${c.antes}`] : []), ...(c.usb ? [`--usb=${c.usb}`, `--fuera=${c.fuera}`] : [])], { stdio: 'inherit' });
   const salida = new Promise(r => hijo.on('exit', r));
   let pagina; /* en una máquina recién instalada, el primer arranque de WebView2 puede tardar mucho */
   while (!pagina && hijo.exitCode === null && Date.now() - inicio < 60000) { await duerme(50); pagina = await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.json()).then(l => l.find(x => x.type === 'page' && x.url.startsWith('http://tauri.localhost')), () => null); }

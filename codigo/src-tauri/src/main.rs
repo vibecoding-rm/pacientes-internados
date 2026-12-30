@@ -249,16 +249,22 @@ fn main() {
             if let (false, Ok(Some(l))) = (datos.abierta().unwrap_or(true), datos.leer("llaveroTauri")) {
                 if let Some(k) = sistema::desproteger(&l).ok().and_then(|b| <[u8; 32]>::try_from(&b[..]).ok()) { datos.abrir_con_clave(zeroize::Zeroizing::new(k)); }
             }
+            let prueba_si = prueba.si;
             let en_blanco = prueba.si && std::env::args().any(|a| a == "--en-blanco"); /* para probar «revivir» */
             let noche = datos.leer("tema").ok().flatten().as_deref() == Some("noche");
             let (maximizar, h) = (!prueba.si, app.handle().clone());
             app.manage(Todo { copiando: Default::default(), datos: Mutex::new(datos), estado: Default::default(), pendiente: Default::default(), fallos: Default::default(), cerrando: Default::default(), dibujada: Default::default(), prueba });
             app.state::<Todo>().respaldar(&h);
+            /* Solo con --prueba: por este puerto las pruebas hablan con la página. Se repiten las opciones que Tauri pone siempre. */
+            let puerto = std::env::args().find_map(|a| a.strip_prefix("--puerto=").and_then(|p| p.parse::<u16>().ok())).filter(|_| prueba_si);
+            let mut opciones = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+            if let Some(p) = puerto { opciones += &format!(",CalculateNativeWinOcclusion --remote-debugging-port={p}"); }
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Yaydeling (Tauri, en pruebas)").inner_size(1366.0, 768.0).min_inner_size(420.0, 480.0).maximized(maximizar)
                 .theme(Some(if noche { tauri::Theme::Dark } else { tauri::Theme::Light }))
                 .background_color(if noche { tauri::window::Color(15, 23, 31, 255) } else { tauri::window::Color(244, 246, 248, 255) })
                 .data_directory(raiz.join("web"))
+                .additional_browser_args(&opciones)
                 .disable_drag_drop_handler() /* sin esto Windows no deja arrastrar las tarjetas */
                 .initialization_script(include_str!("programa.js"))
                 .initialization_script(if en_blanco { "if (!sessionStorage.blanca) { sessionStorage.blanca = 1; window.stop(); }" } else { "" })
