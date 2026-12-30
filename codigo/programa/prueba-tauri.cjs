@@ -94,7 +94,7 @@ if (require.main === module) (async () => {
     /* Si la página se queda en blanco al arrancar, el programa la vuelve a cargar solo. */
     t = await arrancar(c, '--en-blanco'); await duerme(1500);
     assert.equal(await t.run(() => !!document.querySelector('.carta')), false);
-    for (let i = 0; i < 160 && !await t.run(() => !!document.querySelector('.carta')).catch(() => false); i++) await duerme(50);
+    for (let i = 0; i < 400 && !await t.run(() => !!document.querySelector('.carta')).catch(() => false); i++) await duerme(50);
     assert.equal(await t.run(() => document.querySelectorAll('.carta').length), 2); pasos.push('se recupera de una página en blanco');
     t.run(() => window.programa.cerrar()).catch(() => {}); await t.salida;
 

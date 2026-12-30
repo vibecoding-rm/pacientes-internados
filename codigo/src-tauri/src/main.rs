@@ -185,7 +185,7 @@ fn atender(app: &AppHandle, canal: &str, a: &[Value]) -> R<Value> {
 /// Si la pantalla no llegó a dibujarse, se vuelve a cargar. No hay nada escrito que perder.
 fn revivir(app: AppHandle) {
     for _ in 0..3 {
-        thread::sleep(Duration::from_secs(6));
+        thread::sleep(Duration::from_secs(10)); /* un primer arranque lento puede pasar de 6 */
         if app.state::<Todo>().dibujada.load(SeqCst) { return; }
         if let Ok(w) = ventana(&app) { let _ = w.reload(); }
     }

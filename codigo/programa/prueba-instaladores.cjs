@@ -85,7 +85,8 @@ const iguales = (l, d) => { assert.equal(d.pacientes.length, l.length); for (con
 
     if (!ensayo) {
       await desinstala(path.join(dirTauri, 'uninstall.exe'), exeTauri); await desinstala(path.join(dirElectron, 'Uninstall Pacientes de Yaydeling.exe'), exeElectron);
-      assert.equal(huella(base), antes); assert.ok(fs.existsSync(path.join(datosTauri, 'datos', 'pacientes.db'))); assert.doesNotMatch(instalados(), /aydeling/); paso('al desinstalar los dos, las listas se conservan');
+      assert.equal(huella(base), antes); assert.ok(fs.existsSync(path.join(datosTauri, 'datos', 'pacientes.db'))); for (let i = 0; i < 60 && /aydeling/.test(instalados()); i++) await duerme(500); /* se quita de la lista de Windows lo último */
+      assert.doesNotMatch(instalados(), /aydeling/); paso('al desinstalar los dos, las listas se conservan');
     }
     console.log('OK instaladores');
   } catch (x) { console.error(x); process.exitCode = 1; if (abierto?.exitCode === null) spawnSync('taskkill', ['/F', '/T', '/PID', String(abierto.pid)]); }

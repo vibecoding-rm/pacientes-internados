@@ -86,7 +86,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: bajado
-      - run: |
+      - name: Instalar, actualizar, traspasar y desinstalar
+        run: |
           gh release download v1.1.0 --pattern '*.exe' --dir bajado/v11
           $v11 = (Get-ChildItem bajado/v11 -Filter *.exe).FullName
           $v30 = (Get-ChildItem bajado/prueba-electron -Recurse -Filter 'Instalar Pacientes.exe').FullName
