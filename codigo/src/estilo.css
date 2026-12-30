@@ -28,5 +28,7 @@ textarea{resize:vertical;min-height:68px;display:block}
 .campos .frase{font-size:14px;color:var(--suave);margin-top:-4px}
 .nota{background:var(--salen);color:var(--tinta);border-radius:6px;padding:7px 11px;font-size:14.5px}
 [aria-invalid=true]{border:2px solid var(--hibisco)}
+/* En el programa la banda verde hace de barra de la ventana: se arrastra por ella. */
+button,input,textarea,select,dialog,aside,.aviso{-webkit-app-region:no-drag}
 @page{size:A4 landscape;margin:12mm 12mm 14mm}
 @media print{html,body{height:auto;background:#fff}.todo,dialog,.aviso{display:none!important}}

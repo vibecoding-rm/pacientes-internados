@@ -1,3 +1,4 @@
+import { T, LOC } from './idioma.js';
 /* Fechas: siempre AAAA-MM-DD, sin horas ni husos */
 const dos = n => String(n).padStart(2, '0');
 export function hoy() { const d = new Date(); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; }
@@ -7,7 +8,7 @@ export const restar = (f, n) => new Date((aNumero(f) - n) * 864e5).toISOString()
 export const diasDe = (p, h = hoy()) => diasEntre(p.ingreso, p.alta || h);
 export const fechaCorta = f => f.split('-').reverse().join('/');
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-export const enDias = n => plural(n, 'día', 'días');
+export const enDias = n => plural(n, T`día`, T`días`);
 /* '' por debajo del límite, 'largo' desde el límite y 'muy' desde el doble. */
 export const tono = (n, u) => n >= 2 * u ? 'muy' : n >= u ? 'largo' : '';
 export const normal = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -25,10 +26,10 @@ export function cpfValido(t) {
 
 export function leer(texto) {
   let s; try { s = JSON.parse(texto); } catch { s = null; }
-  if (!s || s.app !== 'pacientes-internados') throw new Error('El archivo no es una copia de este programa.');
+  if (!s || s.app !== 'pacientes-internados') throw new Error(T`El archivo no es una copia de este programa.`);
   const fecha = f => typeof f === 'string' && /^\d{4}-\d\d-\d\d$/.test(f);
   const bien = s.v === 2 && Array.isArray(s.pacientes) && s.pacientes.every(p => p && ['id', 'nombre', 'cpf', 'cama', 'diagnostico', 'medicamento'].every(c => typeof p[c] === 'string') && fecha(p.ingreso) && (p.alta === '' || fecha(p.alta)));
-  if (!bien) throw new Error('La copia está dañada o es de otra versión del programa.');
+  if (!bien) throw new Error(T`La copia está dañada o es de otra versión del programa.`);
   return reparar(s);
 }
 /* Lo guardado se repara, nunca se rechaza por un detalle: rechazarlo la dejaría sin su lista. */
@@ -40,6 +41,7 @@ function reparar(s) {
     let q = p;
     if (vistos.has(p.id)) { let k = 2; while (vistos.has(`${p.id}-${k}`)) k++; q = { ...p, id: `${p.id}-${k}` }; }
     vistos.set(q.id, texto);
+    if ('falta' in q && typeof q.falta !== 'string') q = { ...q, falta: '' };
     pacientes.push(typeof q.edad === 'number' || q.edad === '' ? q : { ...q, edad: /^\d{1,3}$/.test(q.edad ?? '') ? +q.edad : '' });
   }
   return { ...s, pacientes, umbral: Number.isInteger(s.umbral) && s.umbral >= 1 && s.umbral <= 99 ? s.umbral : 7, ultimaCopia: typeof s.ultimaCopia === 'string' && existe(s.ultimaCopia) ? s.ultimaCopia : null };
@@ -49,22 +51,22 @@ export const existe = f => { if (!/^\d{4}-\d\d-\d\d$/.test(f)) return false; con
 export function leerCopia(texto) {
   const { copiaHecha, ...datos } = leer(texto);
   const mal = datos.pacientes.find(p => !existe(p.ingreso) || (p.alta && !existe(p.alta)));
-  if (mal) throw new Error(`La copia tiene una fecha que no existe en la ficha de ${mal.nombre}.`);
+  if (mal) throw new Error(T`La copia tiene una fecha que no existe en la ficha de ${mal.nombre}.`);
   return { datos, hecha: typeof copiaHecha === 'string' && !isNaN(new Date(copiaHecha)) ? copiaHecha : '' };
 }
 export const listaNueva = () => ({ app: 'pacientes-internados', v: 2, pacientes: [], umbral: 7, ultimaCopia: null });
 
 /* Error de un campo, o '' si está bien. */
 export function revisar(campo, v, p, h = hoy()) {
-  if (campo === 'nombre' && !v) return 'Falta el nombre.';
-  if (campo === 'edad' && v !== '' && !(/^\d{1,3}$/.test(v) && +v <= 130)) return 'La edad va de 0 a 130.';
+  if (campo === 'nombre' && !v) return T`Falta el nombre.`;
+  if (campo === 'edad' && v !== '' && !(/^\d{1,3}$/.test(v) && +v <= 130)) return T`La edad va de 0 a 130.`;
   if (campo === 'ingreso') {
-    if (!v) return 'Falta la fecha completa.';
-    if (v < '2000-01-01') return 'Revisa el año.';
-    if (v > h) return 'La fecha no puede ser futura.';
-    if (p.alta && v > p.alta) return 'No puede ser después del alta.';
+    if (!v) return T`Falta la fecha completa.`;
+    if (v < '2000-01-01') return T`Revisa el año.`;
+    if (v > h) return T`La fecha no puede ser futura.`;
+    if (p.alta && v > p.alta) return T`No puede ser después del alta.`;
   }
-  if (campo === 'alta' && (!v || v < p.ingreso || v > h)) return 'Debe estar entre el ingreso y hoy.';
+  if (campo === 'alta' && (!v || v < p.ingreso || v > h)) return T`Debe estar entre el ingreso y hoy.`;
   return '';
 }
 
@@ -82,19 +84,19 @@ export const lineaMed = (fecha, texto) => (fecha ? fechaCorta(fecha) + ': ' : ''
 /* Cambia o quita (nueva === null) una línea, buscándola por su texto exacto. */
 export function cambiarLinea(todo, linea, nueva) {
   const l = todo.split('\n'), i = l.indexOf(linea);
-  if (i < 0) throw new Error('Ese medicamento cambió en otra ventana. Revísalo.');
+  if (i < 0) throw new Error(T`Ese medicamento cambió en otra ventana. Revísalo.`);
   if (nueva === null) l.splice(i, 1); else l[i] = nueva;
   return l.join('\n');
 }
 const DIAS = { hoy: 0, hoje: 0, ayer: 1, ontem: 1, anoche: 1, anteayer: 2, anteontem: 2 };
-const UNIDAD = /^\s*(?:mg|mcg|µg|g|gr|ml|ui|unidades?|unidad|gotas?|h|hs|horas?|tabletas?|tab|comprimidos?|cp|cápsulas?|capsulas?|ampollas?|dosis|%)(?!\p{L})/iu;
+const UNIDAD = /^\s*(?:mg|mcg|µg|g|gr|ml|ui|unidades?|unidad|gotas?|h|hs|horas?|tabletas?|tab|comprimidos?|cp|cápsulas?|capsulas?|ampollas?|ampolas?|dosis|doses?|unidades?|%)(?!\p{L})/iu;
 /* Separa la fecha escrita delante. Una dosis («1/2 tableta», «20/12,5 mg») nunca es una fecha. */
 export function separarFecha(t, h = hoy()) {
   const s = t.trim(), nada = { fecha: '', texto: s, explicita: false, error: '' };
   let m = s.match(/^(hoy|hoje|ayer|ontem|anoche|anteayer|anteontem)(?=[\s:,]|$)[\s:,]*/i);
   if (m) {
     const w = m[1].toLowerCase(), texto = s.slice(m[0].length);
-    return { fecha: restar(h, DIAS[w]), texto: w === 'anoche' && texto ? texto + ' (noche)' : texto, explicita: true, error: '' };
+    return { fecha: restar(h, DIAS[w]), texto: w === 'anoche' && texto ? texto + T` (noche)` : texto, explicita: true, error: '' };
   }
   m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![.,]\d)(?=[\s:,]|$)/) || s.match(/^(\d\d)-(\d\d)(?:-(\d{4}|\d{2}))?(?![.,]\d)(?=[\s:,]|$)/);
   if (!m) return nada;
@@ -103,30 +105,32 @@ export function separarFecha(t, h = hoy()) {
   let a = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : +h.slice(0, 4);
   const f = () => `${a}-${dos(m[2])}-${dos(m[1])}`;
   if (!m[3] && f() > h) a--;
-  return { fecha: f(), texto: resto.replace(/^[\s:,]+/, ''), explicita: true, error: existe(f()) ? '' : 'Esa fecha no existe.' };
+  return { fecha: f(), texto: resto.replace(/^[\s:,]+/, ''), explicita: true, error: existe(f()) ? '' : T`Esa fecha no existe.` };
 }
 /* Error de la fecha de un medicamento, o ''. */
 export function revisarMed(fecha, p, h = hoy()) {
-  if (fecha > h) return 'La fecha no puede ser futura.';
-  if (fecha < p.ingreso) return `Es antes de la internación (${fechaCorta(p.ingreso)}).`;
-  if (p.alta && fecha > p.alta) return `Es después del alta (${fechaCorta(p.alta)}).`;
+  if (fecha > h) return T`La fecha no puede ser futura.`;
+  if (fecha < p.ingreso) return T`Es antes de la internación (${fechaCorta(p.ingreso)}).`;
+  if (p.alta && fecha > p.alta) return T`Es después del alta (${fechaCorta(p.alta)}).`;
   return '';
 }
 /* «ayer dipirona 500 mg», «28/12 dipirona» o solo «dipirona» (hoy). */
 export function leerMed(t, p, h = hoy()) {
   const x = separarFecha(t, h), fecha = x.explicita ? x.fecha : h;
-  return { fecha, texto: x.texto, error: x.error || revisarMed(fecha, p, h) || (x.texto ? '' : 'Escribe el medicamento.') };
+  return { fecha, texto: x.texto, error: x.error || revisarMed(fecha, p, h) || (x.texto ? '' : T`Escribe el medicamento.`) };
 }
-export const cuando = (f, h = hoy()) => ({ 0: 'hoy, ', 1: 'ayer, ' }[diasEntre(f, h)] || '') + fechaCorta(f).slice(0, f.slice(0, 4) === h.slice(0, 4) ? 5 : 10);
+export const cuando = (f, h = hoy()) => ({ 0: T`hoy, `, 1: T`ayer, ` }[diasEntre(f, h)] || '') + fechaCorta(f).slice(0, f.slice(0, 4) === h.slice(0, 4) ? 5 : 10);
 /* «Entró el 3 de diciembre, hace 26 días.» */
 export function fraseIngreso(f, h = hoy()) {
   const n = diasEntre(f, h), otro = f.slice(0, 4) !== h.slice(0, 4);
-  const dicha = new Date(f + 'T00:00:00Z').toLocaleDateString('es', { day: 'numeric', month: 'long', ...(otro && { year: 'numeric' }), timeZone: 'UTC' });
-  return n === 0 ? `Entró hoy, ${dicha}.` : n === 1 ? `Entró ayer, ${dicha}.` : `Entró el ${dicha}, hace ${n} días.`;
+  const dicha = new Date(f + 'T00:00:00Z').toLocaleDateString(LOC(), { day: 'numeric', month: 'long', ...(otro && { year: 'numeric' }), timeZone: 'UTC' });
+  return n === 0 ? T`Entró hoy, ${dicha}.` : n === 1 ? T`Entró ayer, ${dicha}.` : T`Entró el ${dicha}, hace ${n} días.`;
 }
 
 /* Camas: «12» se guarda «Cama 12»; para comparar, «leito 12», «cama12» y «Cama 12» son la misma. */
-export const camaBien = c => /^\d+[a-z]?$/i.test(c.trim()) ? 'Cama ' + c.trim() : c.trim();
+export const camaBien = c => /^\d+[a-z]?$/i.test(c.trim()) ? T`Cama ` + c.trim() : c.trim();
+/* Se lee en el idioma elegido, aunque se anotara en el otro; lo guardado no cambia. */
+export const verCama = c => c.replace(/^(?:cama|leito) (?=\d)/i, T`Cama `);
 const unir = t => normal(t).replace(/(?<![a-z])(?:cama|leito)\s*(?=\d)/g, 'cama');
 const camaIgual = c => unir(camaBien(c)).replace(/\s+/g, ' ');
 export const quienOcupa = (pacientes, cama, id) => /\d/.test(cama) ? pacientes.find(p => !p.alta && p.id !== id && camaIgual(p.cama) === camaIgual(cama)) : undefined;
@@ -135,7 +139,7 @@ export function buscador(q) {
   const t = unir(q), numeros = /^[\d.\-\s]+$/.test(t) ? digitos(t) : '', palabras = t.split(/\s+/).filter(Boolean);
   return p => {
     if (!palabras.length || (numeros.length > 2 && digitos(p.cpf).includes(numeros))) return true;
-    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), cama].join('\n');
+    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), normal(p.falta), cama].join('\n');
     return palabras.every(w => /^cama\d/.test(w) ? cama.split(' ').includes(w) : todo.includes(w));
   };
 }
@@ -146,7 +150,7 @@ export function porMes(altas) {
   for (const p of altas) {
     const mes = p.alta.slice(0, 7);
     if (meses.at(-1)?.mes !== mes) {
-      const t = new Date(mes + '-01T00:00:00Z').toLocaleDateString('es', { month: 'long', timeZone: 'UTC' });
+      const t = new Date(mes + '-01T00:00:00Z').toLocaleDateString(LOC(), { month: 'long', timeZone: 'UTC' });
       meses.push({ mes, titulo: `${t[0].toUpperCase() + t.slice(1)} de ${mes.slice(0, 4)}`, lista: [] });
     }
     meses.at(-1).lista.push(p);
@@ -155,20 +159,27 @@ export function porMes(altas) {
   return meses;
 }
 
+/* Lo que suele faltar para una alta: primero lo que ella ya ha escrito, después unas ideas para empezar. */
+const FALTA = () => [T`Resultado de análisis`, T`Radiografía o tomografía`, T`Valoración del médico`, T`Terminar el antibiótico`, T`Que venga la familia`, T`Transporte`, T`Papeles del alta`];
+export function sugerirFalta(pacientes) {
+  const l = new Map(); for (const t of [...pacientes.map(p => (p.falta ?? '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es')), ...FALTA()]) if (!l.has(normal(t))) l.set(normal(t), t);
+  return [...l.values()].slice(0, 100);
+}
+
 /* Qué pasaría con la lista de ahora si se restaura una copia. */
 export function comparar(ahora, copia) {
   const a = new Map(ahora.map(p => [p.id, p])), c = new Map(copia.map(p => [p.id, p]));
   const campos = ['nombre', 'edad', 'cpf', 'cama', 'ingreso', 'diagnostico', 'medicamento', 'alta'];
-  const distinto = (x, y) => campos.some(k => x[k] !== y[k]) || !!x.listo !== !!y.listo;
+  const distinto = (x, y) => campos.some(k => x[k] !== y[k]) || (x.falta ?? '') !== (y.falta ?? '') || !!x.listo !== !!y.listo;
   return { salen: ahora.filter(p => !c.has(p.id)), vuelven: copia.filter(p => !a.has(p.id)), cambian: copia.filter(p => a.has(p.id) && distinto(a.get(p.id), p)) };
 }
 /* «Ana, Bruno y 3 más» */
 export function nombrar(lista, max = 5) {
   const n = lista.map(p => p.nombre), resto = n.length - max;
-  if (resto > 0) return n.slice(0, max).join(', ') + ` y ${resto} más`;
-  return n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n.at(-1) : n.join('');
+  if (resto > 0) return n.slice(0, max).join(', ') + T` y ${resto} más`;
+  return n.length > 1 ? n.slice(0, -1).join(', ') + T` y ` + n.at(-1) : n.join('');
 }
-export const haceDias = n => n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`;
+export const haceDias = n => n <= 0 ? T`Hoy` : n === 1 ? T`Ayer` : T`Hace ${n} días`;
 
 /* Medicamento anotado al ingresar. Si ya llevaba días internado y no dice cuándo, queda sin fecha: no se inventa. */
 export function medDeEntrada(t, ingreso, h = hoy()) {
@@ -182,10 +193,10 @@ export function medDeEntrada(t, ingreso, h = hoy()) {
 export const paraLista = (l, h = hoy()) => ({ dentro: l.filter(p => !p.alta).sort((a, b) => diasDe(b, h) - diasDe(a, h) || a.nombre.localeCompare(b.nombre, 'es')), altas: l.filter(p => p.alta).sort((a, b) => b.alta.localeCompare(a.alta) || a.nombre.localeCompare(b.nombre, 'es')) });
 export function hojasExcel(l, h = hoy()) {
   const { dentro, altas } = paraLista(l, h), dias = p => Math.max(0, diasDe(p, h));
-  const quien = [['Nombre', 30], ['Edad', 8], ['CPF', 17], ['Cama', 16], ['Fecha de internación', 14, 'fecha']], datos = p => [p.nombre, p.edad, p.cpf, p.cama, p.ingreso];
+  const quien = [[T`Nombre`, 30], [T`Edad`, 8], ['CPF', 17], [T`Cama`, 16], [T`Fecha de internación`, 14, 'fecha']], datos = p => [p.nombre, p.edad, p.cpf, p.cama, p.ingreso];
   return [
-    { nombre: 'Internados', columnas: [...quien, [`Días al ${fechaCorta(h)}`, 13], ['Puede salir', 10], ['Diagnóstico', 34], ['Medicamentos', 48]], filas: dentro.map(p => [...datos(p), dias(p), p.listo ? 'Sí' : '', p.diagnostico, p.medicamento]) },
-    { nombre: 'Altas', columnas: [...quien, ['Fecha de alta', 14, 'fecha'], ['Días internado', 11], ['Diagnóstico', 34], ['Medicamentos', 48]], filas: altas.map(p => [...datos(p), p.alta, dias(p), p.diagnostico, p.medicamento]) },
-    { nombre: 'Medicamentos', columnas: [['Paciente', 30], ['Cama', 16], ['Fecha', 14, 'fecha'], ['Medicamento', 60]], filas: [...dentro, ...altas].flatMap(p => partirMed(p.medicamento).map(m => [p.nombre, p.cama, m.fecha, m.texto])) },
+    { nombre: T`Internados`, columnas: [...quien, [T`Días al ${fechaCorta(h)}`, 13], [T`Puede salir`, 10], [T`Qué falta para salir`, 28], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: dentro.map(p => [...datos(p), dias(p), p.listo ? T`Sí` : '', p.falta ?? '', p.diagnostico, p.medicamento]) },
+    { nombre: T`Altas`, columnas: [...quien, [T`Fecha de alta`, 14, 'fecha'], [T`Días internado`, 11], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: altas.map(p => [...datos(p), p.alta, dias(p), p.diagnostico, p.medicamento]) },
+    { nombre: T`Medicamentos`, columnas: [[T`Paciente`, 30], [T`Cama`, 16], [T`Fecha`, 14, 'fecha'], [T`Medicamento`, 60]], filas: [...dentro, ...altas].flatMap(p => partirMed(p.medicamento).map(m => [p.nombre, p.cama, m.fecha, m.texto])) },
   ];
 }

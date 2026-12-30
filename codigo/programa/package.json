@@ -1,7 +1,7 @@
 {
  "name": "pacientes-yaydeling",
  "productName": "Pacientes de Yaydeling",
- "version": "1.0.1",
+ "version": "1.1.0",
  "description": "Pacientes internados, sin internet",
  "author": "Pacientes de Yaydeling",
  "private": true,
@@ -21,6 +21,7 @@
   "electronLanguages": [
    "es",
    "es-419",
+   "pt-BR",
    "en-US"
   ],
   "files": [
@@ -46,9 +47,9 @@
    "shortcutName": "Pacientes de Yaydeling",
    "runAfterFinish": true,
    "installerLanguages": [
-    "es_ES"
+    "es_ES",
+    "pt_BR"
    ],
-   "language": "3082",
    "artifactName": "Instalar Pacientes.${ext}"
   }
  }

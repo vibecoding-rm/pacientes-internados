@@ -1,7 +1,8 @@
 <script>
   /* Primera pantalla: la ficha de muestra se llena sola y, al escribir en la barra, pasa a ser la del paciente. */
   import { diasEntre, enDias, tono, revisar, camaBien } from './logica.js';
-  let { saludo, noche, borrador, hoy, umbral, huboPacientes, restaurar, quieto } = $props();
+  import { T, idioma } from './idioma.js';
+  let { hablar, saludo, noche, borrador, hoy, umbral, huboPacientes, restaurar, quieto } = $props();
   const META = 9;
   let cuenta = $state(0);
   $effect(() => {
@@ -11,7 +12,7 @@
   });
   const suya = $derived(!!borrador.nombre.trim());
   const n = $derived(suya ? (revisar('ingreso', borrador.ingreso, {}, hoy) ? 0 : diasEntre(borrador.ingreso, hoy)) : cuenta);
-  const f = $derived(suya ? { ...borrador, cama: camaBien(borrador.cama) } : { nombre: 'María Silva', cama: 'Cama 12', diagnostico: 'Neumonía' });
+  const f = $derived(suya ? { ...borrador, cama: camaBien(borrador.cama) } : { nombre: T`María Silva`, cama: T`Cama 12`, diagnostico: T`Neumonía` });
   /* Horizonte de fichas: [alto en %, tono] */
   const torres = [[34,1],[52,2],[41,1],[66,3],[30,2],[48,1],[74,4],[38,2],[57,1],[28,3],[45,2],[63,1],[36,2],[80,4],[50,1],[32,2],[60,3],[43,1],[70,2],[35,1],[54,4],[40,2]];
 </script>
@@ -22,15 +23,16 @@
   <div class="centro">
     <div class="texto">
       <h1>{saludo}</h1>
-      <p class="lema">{huboPacientes ? 'No queda nadie internado. Anota al próximo cuando llegue.' : 'Anota a tu primer paciente: cada dato en su casilla.'}</p>
+      <p class="lema">{huboPacientes ? T`No queda nadie internado. Anota al próximo cuando llegue.` : T`Anota a tu primer paciente: cada dato en su casilla.`}</p>
       </div>
     <div class="muestra">
       <div class={['ficha', tono(n, umbral)]} style:--lleno={Math.min(100, n / umbral * 100) + '%'}>
-        <div class="arriba"><b>{n}</b><span>{n === 1 ? 'día' : 'días'}</span><i>{f.cama}</i></div>
+        <div class="arriba"><b>{n}</b><span>{n === 1 ? T`día` : T`días`}</span><i>{f.cama}</i></div>
         <strong>{f.nombre}</strong><p>{f.diagnostico}</p>
       </div>
-      <p class="pie">{suya ? 'Así quedará en la pizarra.' : `Ejemplo: se llena con cada día y a los ${enDias(umbral)} cambia de color.`}</p>
-      {#if !huboPacientes}<button class="enlace" onclick={restaurar}>Ya tengo una copia de mi lista</button>{/if}
+      <p class="pie">{suya ? T`Así quedará en la pizarra.` : T`Ejemplo: se llena con cada día y a los ${enDias(umbral)} cambia de color.`}</p>
+      {#if !huboPacientes}<button class="enlace" onclick={restaurar}>{T`Ya tengo una copia de mi lista`}</button>{/if}
+      <button class="enlace" lang={idioma === 'pt' ? 'es' : 'pt-BR'} onclick={() => hablar(idioma === 'pt' ? 'es' : 'pt')}>{idioma === 'pt' ? 'Usar en español' : 'Usar em português'}</button>
     </div>
   </div>
 </main>
@@ -40,6 +42,7 @@
   .centro{align-self:center;justify-self:center;width:min(760px,100%);padding:20px 34px 21vh;display:grid;gap:26px}
   h1{font-size:clamp(36px,4.4vw,58px);text-wrap:balance}
   .lema{font-size:20px;color:var(--banda-suave);margin:10px 0 0;text-wrap:balance}
+  .enlace+.enlace{margin-left:26px}
   .enlace{background:none;border:0;padding:6px 0;color:var(--banda-texto);text-decoration:underline;text-underline-offset:4px}
   .ficha{height:180px;max-width:300px;border-radius:14px;padding:16px 20px;color:var(--tinta);display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--hoja);transition:background-color .35s,color .35s}
   .ficha::before{content:"";position:absolute;inset:auto 0 0;height:var(--lleno);background:linear-gradient(to top,var(--nivel) calc(100% - 34px),transparent);transition:height .25s ease-out,background-color .35s}

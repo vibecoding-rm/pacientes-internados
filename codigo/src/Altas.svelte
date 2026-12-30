@@ -1,36 +1,37 @@
 <script>
   import { flip } from 'svelte/animate';
   import { e } from './almacen.svelte.js';
-  import { tono, diasDe, enDias, fechaCorta, restar, plural, porMes } from './logica.js';
+  import { tono, diasDe, enDias, fechaCorta, restar, plural, porMes, verCama } from './logica.js';
+  import { T } from './idioma.js';
   let { altas, total, busca, abierto, abrir, reingreso, MS, enPizarra, volver } = $props();
   const meses = $derived(porMes(altas));
   const maximo = $derived(Math.max(1, ...altas.map(p => diasDe(p))));
   const ayer = $derived(restar(e.hoy, 1));
-  const dia = f => f === e.hoy ? 'Hoy' : f === ayer ? 'Ayer' : fechaCorta(f).slice(0, 5);
+  const dia = f => f === e.hoy ? T`Hoy` : f === ayer ? T`Ayer` : fechaCorta(f).slice(0, 5);
 </script>
 
-<main aria-label="Pacientes con alta">
+<main aria-label={T`Pacientes con alta`}>
   {#each meses as m (m.mes)}
     <section aria-label={m.titulo}>
-      <h2>{m.titulo}<span>{plural(m.lista.length, 'alta', 'altas')}{#if !busca && m.lista.length > 1}, {enDias(m.media)} de media{/if}</span></h2>
+      <h2>{m.titulo}<span>{plural(m.lista.length, T`alta`, T`altas`)}{#if !busca && m.lista.length > 1}{T`, ${enDias(m.media)} de media`}{/if}</span></h2>
       <ul>
         {#each m.lista as p, i (p.id)}
           {@const n = diasDe(p)}
           <li animate:flip={{ duration: MS }} class:abierta={abierto === p.id}>
-            <button class="fila" data-id={p.id} onclick={() => abrir(p.id)} aria-label={`${p.nombre}, alta el ${fechaCorta(p.alta)}, ${enDias(n)} de internación`}>
+            <button class="fila" data-id={p.id} onclick={() => abrir(p.id)} aria-label={T`${p.nombre}, alta el ${fechaCorta(p.alta)}, ${enDias(n)} de internación`}>
               <span class="dia" class:repe={i > 0 && m.lista[i - 1].alta === p.alta}>{dia(p.alta)}</span>
-              <span class="quien"><b>{p.nombre}</b><small>{[p.diagnostico, p.cama].filter(Boolean).join(', ') || 'Sin diagnóstico anotado'}</small></span>
-              <span class="estancia"><span class="pista"><i class={tono(n, e.datos.umbral)} style:width={n / maximo * 100 + '%'}></i></span><small><b>{enDias(n)}</b> desde el {fechaCorta(p.ingreso).slice(0, p.ingreso.slice(0, 4) === p.alta.slice(0, 4) ? 5 : 10)}</small></span>
+              <span class="quien"><b>{p.nombre}</b><small>{[p.diagnostico, verCama(p.cama)].filter(Boolean).join(', ') || T`Sin diagnóstico anotado`}</small></span>
+              <span class="estancia"><span class="pista"><i class={tono(n, e.datos.umbral)} style:width={n / maximo * 100 + '%'}></i></span><small><b>{enDias(n)}</b> {T`desde el`} {fechaCorta(p.ingreso).slice(0, p.ingreso.slice(0, 4) === p.alta.slice(0, 4) ? 5 : 10)}</small></span>
             </button>
-            <button class="quitar" onclick={() => reingreso(p)} aria-label={'Anotar reingreso de ' + p.nombre}>Reingreso</button>
+            <button class="quitar" onclick={() => reingreso(p)} aria-label={T`Anotar reingreso de ` + p.nombre}>{T`Reingreso`}</button>
           </li>
         {/each}
       </ul>
     </section>
   {:else}
     <div class="nada">
-      {#if total}<p>Nadie coincide entre las altas.</p>{#if enPizarra}<button onclick={volver}>{plural(enPizarra, 'coincide', 'coinciden')} en la pizarra</button>{/if}
-      {:else}<p>Todavía no hay altas.</p><p class="suave">Cuando des un alta, el paciente pasa aquí con sus datos.</p>{/if}
+      {#if total}<p>{T`Nadie coincide entre las altas.`}</p>{#if enPizarra}<button onclick={volver}>{T`${plural(enPizarra, T`coincide`, T`coinciden`)} en la pizarra`}</button>{/if}
+      {:else}<p>{T`Todavía no hay altas.`}</p><p class="suave">{T`Cuando des un alta, el paciente pasa aquí con sus datos.`}</p>{/if}
     </div>
   {/each}
 </main>

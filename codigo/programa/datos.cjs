@@ -36,7 +36,7 @@ function abrirDatos(carpeta) {
   fs.mkdirSync(dias, { recursive: true });
   const nombreDia = f => path.join(dias, `pacientes-${f}.db`);
   const listaDias = () => fs.readdirSync(dias).map(n => n.match(/^pacientes-(\d{4}-\d\d-\d\d)\.db$/)?.[1]).filter(Boolean).sort().reverse();
-  let aviso = '', db;
+  let aviso = '', avisoPt = '', db;
   const abrir = () => {
     const d = new DatabaseSync(archivo);
     try { sana(d); d.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;'); d.exec(ESQUEMA); componer(d); return d; }
@@ -53,10 +53,11 @@ function abrirDatos(carpeta) {
       try {
         const c = new DatabaseSync(nombreDia(f), { readOnly: true }); try { sana(c); componer(c); } finally { c.close(); }
         fs.copyFileSync(nombreDia(f), archivo); db = abrir();
-        aviso = `La base de datos estaba dañada. Se abrió la copia del ${f.split('-').reverse().join('/')}: revisa lo anotado después.`; break;
+        aviso = `La base de datos estaba dañada. Se abrió la copia del ${f.split('-').reverse().join('/')}: revisa lo anotado después.`;
+        avisoPt = `O banco de dados estava danificado. Foi aberta a cópia de ${f.split('-').reverse().join('/')}: confira o que foi anotado depois.`; break;
       } catch { fs.rmSync(archivo, { force: true }); /* esta copia tampoco sirve: se prueba la anterior */ }
     }
-    if (!db) { db = abrir(); aviso = 'La base de datos estaba dañada y no había copias. Restaura una en «Copias».'; }
+    if (!db) { db = abrir(); aviso = 'La base de datos estaba dañada y no había copias. Restaura una en «Copias».'; avisoPt = 'O banco de dados estava danificado e não havia cópias. Restaure uma em «Cópias».'; }
   }
   const ajuste = db.prepare('SELECT valor FROM ajustes WHERE clave=?'), poner = db.prepare('INSERT INTO ajustes VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor'), quitar = db.prepare('DELETE FROM ajustes WHERE clave=?');
   const campos = [...COL, 'extra', 'orden'];
@@ -64,7 +65,7 @@ function abrirDatos(carpeta) {
   const cambia = db.prepare(`UPDATE pacientes SET ${[...COL, 'extra'].map(c => c + '=?').join(',')} WHERE id=?`), mueve = db.prepare('UPDATE pacientes SET orden=? WHERE id=?'), borra = db.prepare('DELETE FROM pacientes WHERE id=?');
 
   return {
-    aviso, archivo, carpeta,
+    aviso, avisoPt, archivo, carpeta,
     leerLista: () => componer(db),
     /* Recibe la lista entera y escribe solo lo que cambió, todo o nada. */
     escribirLista(texto) {

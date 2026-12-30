@@ -3,6 +3,7 @@
   import { e } from './almacen.svelte.js';
   import { tick } from 'svelte';
   import { tono, diasEntre, restar, formatoCpf, cpfValido, digitos, normal, revisar, medDeEntrada, separarFecha, fechaCorta, fraseIngreso, cuando, camaBien, quienOcupa } from './logica.js';
+  import { T } from './idioma.js';
   let { b, guardar, cerrar, primera, ultimo, nota } = $props();
   let errores = $state({}), caja;
   const bien = $derived(!revisar('ingreso', b.ingreso, {}, e.hoy));
@@ -32,37 +33,37 @@
 
 {#snippet err(c)}{#if errores[c]}<span class="error" id={'nerr-' + c}>{errores[c]}</span>{/if}{/snippet}
 
-<aside class="nuevo" class:primera aria-label="Paciente nuevo">
+<aside class="nuevo" class:primera aria-label={T`Paciente nuevo`}>
   <header class={tono(n, e.datos.umbral)}>
-    <div class="dias"><b>{n}</b>{n === 1 ? 'día' : 'días'}</div>
-    <h2>{b.nombre.trim() || 'Paciente nuevo'}</h2>
-    {#if !primera}<button type="button" onclick={cerrar}>Cerrar</button>{/if}
+    <div class="dias"><b>{n}</b>{n === 1 ? T`día` : T`días`}</div>
+    <h2>{b.nombre.trim() || T`Paciente nuevo`}</h2>
+    {#if !primera}<button type="button" onclick={cerrar}>{T`Cerrar`}</button>{/if}
   </header>
   <form onsubmit={enviar} novalidate>
     <div class="cuerpo campos">
-      {#if ultimo}<p class="c6 nota hecho">{ultimo} Puedes anotar a otro.</p>{/if}
-      {#if nota}<p class="c6 nota">{nota}</p>{:else if otroDia}<p class="c6 nota">Empezaste esta ficha otro día. Revisa la fecha de internación.</p>{/if}
-      <label class="c4">Nombre<input bind:this={caja} maxlength="150" bind:value={b.nombre} {...atributos('nombre')}>{@render err('nombre')}</label>
-      <label class="c2">Edad<input inputmode="numeric" maxlength="3" bind:value={b.edad} {...atributos('edad')}>{@render err('edad')}</label>
-      {#if mismo}<p class="c6 nota">Ya hay alguien internado con ese nombre.</p>{:else if antes && antes !== delCpf}<p class="c6 nota">Ya hubo alguien con ese nombre, con alta el {fechaCorta(antes.alta)}.</p>{/if}
+      {#if ultimo}<p class="c6 nota hecho">{T`${ultimo} Puedes anotar a otro.`}</p>{/if}
+      {#if nota}<p class="c6 nota">{nota}</p>{:else if otroDia}<p class="c6 nota">{T`Empezaste esta ficha otro día. Revisa la fecha de internación.`}</p>{/if}
+      <label class="c4">{T`Nombre`}<input bind:this={caja} maxlength="150" bind:value={b.nombre} {...atributos('nombre')}>{@render err('nombre')}</label>
+      <label class="c2">{T`Edad`}<input inputmode="numeric" maxlength="3" bind:value={b.edad} {...atributos('edad')}>{@render err('edad')}</label>
+      {#if mismo}<p class="c6 nota">{T`Ya hay alguien internado con ese nombre.`}</p>{:else if antes && antes !== delCpf}<p class="c6 nota">{T`Ya hubo alguien con ese nombre, con alta el ${fechaCorta(antes.alta)}.`}</p>{/if}
       <div class="c6 ingreso">
-        <label>Fecha de internación<input type="date" max={e.hoy} bind:value={b.ingreso} {...atributos('ingreso')} oninput={() => { errores.ingreso = ''; b.dia = e.hoy; }}></label>
-        <button type="button" aria-pressed={b.ingreso === e.hoy} onclick={() => { b.ingreso = e.hoy; b.dia = e.hoy; errores.ingreso = ''; }}>Hoy</button>
-        <button type="button" aria-pressed={b.ingreso === restar(e.hoy, 1)} onclick={() => { b.ingreso = restar(e.hoy, 1); b.dia = e.hoy; errores.ingreso = ''; }}>Ayer</button>
+        <label>{T`Fecha de internación`}<input type="date" max={e.hoy} bind:value={b.ingreso} {...atributos('ingreso')} oninput={() => { errores.ingreso = ''; b.dia = e.hoy; }}></label>
+        <button type="button" aria-pressed={b.ingreso === e.hoy} onclick={() => { b.ingreso = e.hoy; b.dia = e.hoy; errores.ingreso = ''; }}>{T`Hoy`}</button>
+        <button type="button" aria-pressed={b.ingreso === restar(e.hoy, 1)} onclick={() => { b.ingreso = restar(e.hoy, 1); b.dia = e.hoy; errores.ingreso = ''; }}>{T`Ayer`}</button>
         {@render err('ingreso')}
       </div>
       {#if bien}<p class="c6 frase">{fraseIngreso(b.ingreso, e.hoy)}</p>{/if}
-      <label class="c3">Cama o sector<input maxlength="60" bind:value={b.cama} {...atributos('cama')}></label>
+      <label class="c3">{T`Cama o sector`}<input maxlength="60" bind:value={b.cama} {...atributos('cama')}></label>
       <label class="c3">CPF<input inputmode="numeric" maxlength="14" bind:value={b.cpf} {...atributos('cpf')} oninput={() => { b.cpf = formatoCpf(b.cpf); }}></label>
-      {#if ocupa}<p class="c6 nota">«{camaBien(b.cama)}» ya la tiene {ocupa.nombre}.</p>{/if}
-      {#if digitos(b.cpf).length === 11 && !cpfValido(b.cpf)}<p class="c6 nota">Revisa el CPF: los números no cuadran.</p>
-      {:else if delCpf && !delCpf.alta}<p class="c6 nota">Este CPF ya está en la ficha de {delCpf.nombre}, que sigue internado.</p>
-      {:else if delCpf}<div class="c6 nota volvio"><span>{delCpf.nombre} ya estuvo aquí, con alta el {fechaCorta(delCpf.alta)}.</span>{#if normal(b.nombre) !== normal(delCpf.nombre)}<button type="button" onclick={() => usar(delCpf)}>Usar sus datos</button>{/if}</div>{/if}
-      <label class="c6">Diagnóstico<textarea rows="1" maxlength="3000" bind:value={b.diagnostico} {...atributos('diagnostico')}></textarea></label>
-      <label class="c6">Medicamento que se le dio<input maxlength="300" bind:value={b.medicamento} {...atributos('medicamento')}>{@render err('medicamento')}</label>
-      {#if separarFecha(b.medicamento, e.hoy).texto && !errores.medicamento && bien}<p class="c6 frase">{med.error || (med.fecha ? `Se anotará con fecha de ${cuando(med.fecha, e.hoy)}.` : 'Quedará sin fecha. Si la sabes, ponla delante: 28/12 dipirona.')}</p>{/if}
+      {#if ocupa}<p class="c6 nota">{T`«${camaBien(b.cama)}» ya la tiene ${ocupa.nombre}.`}</p>{/if}
+      {#if digitos(b.cpf).length === 11 && !cpfValido(b.cpf)}<p class="c6 nota">{T`Revisa el CPF: los números no cuadran.`}</p>
+      {:else if delCpf && !delCpf.alta}<p class="c6 nota">{T`Este CPF ya está en la ficha de ${delCpf.nombre}, que sigue internado.`}</p>
+      {:else if delCpf}<div class="c6 nota volvio"><span>{T`${delCpf.nombre} ya estuvo aquí, con alta el ${fechaCorta(delCpf.alta)}.`}</span>{#if normal(b.nombre) !== normal(delCpf.nombre)}<button type="button" onclick={() => usar(delCpf)}>{T`Usar sus datos`}</button>{/if}</div>{/if}
+      <label class="c6">{T`Diagnóstico`}<textarea rows="1" maxlength="3000" bind:value={b.diagnostico} {...atributos('diagnostico')}></textarea></label>
+      <label class="c6">{T`Medicamento que se le dio`}<input maxlength="300" bind:value={b.medicamento} {...atributos('medicamento')}>{@render err('medicamento')}</label>
+      {#if separarFecha(b.medicamento, e.hoy).texto && !errores.medicamento && bien}<p class="c6 frase">{med.error || (med.fecha ? T`Se anotará con fecha de ${cuando(med.fecha, e.hoy)}.` : T`Quedará sin fecha. Si la sabes, ponla delante: 28/12 dipirona.`)}</p>{/if}
     </div>
-    <footer><button class="principal" disabled={!!e.roto}>Guardar paciente</button><p class="suave">Solo el nombre es obligatorio.</p></footer>
+    <footer><button class="principal" disabled={!!e.roto}>{T`Guardar paciente`}</button><p class="suave">{T`Solo el nombre es obligatorio.`}</p></footer>
   </form>
 </aside>
 
@@ -80,6 +81,6 @@
   .ingreso button{padding-block:6px}.ingreso button[aria-pressed=true]{background:var(--nivel);border-color:var(--palma);font-weight:600}
   p.suave{font-size:14px}
   footer{flex:none;padding:9px 18px 8px;border-top:1px solid var(--linea)}footer button{width:100%;font-size:18px;padding-block:10px}footer p{margin-top:3px;text-align:center}
-  @media(max-width:760px){aside{position:fixed;inset:0;width:auto;z-index:4}aside.primera{position:static}}
+  @media(max-width:760px){aside{position:fixed;inset:env(titlebar-area-height,0) 0 0;width:auto;z-index:4}aside.primera{position:static}}
   @media(max-height:480px){aside{overflow:auto}form{flex:none}.cuerpo{flex:none;overflow:visible}}
 </style>

@@ -75,3 +75,20 @@ test('excel', () => {
   assert.deepEqual(h.map(x => x.filas.length), [2, 1, 2]); assert.deepEqual(paraLista(l, H).dentro.map(p => p.id), ['b', 'a']); assert.equal(h[1].filas[0][6], 9);
   writeFileSync('../prueba.xlsx', libro(h));
 });
+import pt from './src/pt.js'; import { T, ponerIdioma } from './src/idioma.js'; import { verCama, sugerirFalta } from './src/logica.js';
+test('portugués: cada texto conserva sus datos', () => {
+  const h = t => [...t.matchAll(/\{\d\}/g)].map(String).sort().join();
+  for (const [es, br] of Object.entries(pt)) { assert.equal(h(es), h(br), es); assert.ok(br, es); assert.ok(!/[ñ¿]/.test(br), br); assert.equal(/^\s/.test(es) + '' + /\s$/.test(es), /^\s/.test(br) + '' + /\s$/.test(br), es); }
+  ponerIdioma('pt');
+  try {
+    assert.equal(T`Alta de ${'{1}'}, con fecha de hoy.${''}`, 'Alta de {1}, com data de hoje.'); assert.equal(camaBien('12'), 'Leito 12'); assert.equal(verCama('Cama 12'), 'Leito 12'); assert.equal(verCama('UTI 3'), 'UTI 3');
+    assert.ok(quienOcupa([P('a', { cama: 'Cama 12' })], '12')); assert.ok(buscador('cama 12')(P('a', { cama: 'Leito 12' })));
+    assert.equal(fraseIngreso('2026-12-13', H), 'Entrou em 13 de dezembro, há 16 dias.'); assert.equal(hojasExcel([], H)[0].columnas[0][0], 'Nome');
+  } finally { ponerIdioma('es'); }
+});
+test('qué falta', () => {
+  assert.equal(leer(J([{ ...P('a'), falta: 7 }])).pacientes[0].falta, ''); assert.ok(!('falta' in leer(J([P('a')])).pacientes[0]));
+  assert.equal(comparar([P('a')], [{ ...P('a'), falta: '' }]).cambian.length, 0); assert.equal(comparar([P('a')], [{ ...P('a'), falta: 'x' }]).cambian.length, 1);
+  assert.deepEqual(sugerirFalta([{ ...P('a'), falta: 'transporte' }, { ...P('b'), falta: 'Alta social' }]).slice(0, 2), ['Alta social', 'transporte']); assert.equal(sugerirFalta([{ ...P('a'), falta: 'transporte' }]).filter(t => /transporte/i.test(t)).length, 1);
+  const h = hojasExcel([{ ...P('a'), falta: 'Transporte' }], H)[0]; assert.equal(h.filas[0][h.columnas.findIndex(c => c[0] === 'Qué falta para salir')], 'Transporte'); assert.equal(h.filas[0].length, h.columnas.length);
+});
