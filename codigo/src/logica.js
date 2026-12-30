@@ -1,8 +1,10 @@
 import { T, LOC } from './idioma.js';
+import { repararPaciente, repararLista, nombreTrat } from './clinica.ts';
 /* Fechas: siempre AAAA-MM-DD, sin horas ni husos */
 const dos = n => String(n).padStart(2, '0');
 export function hoy() { const d = new Date(); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; }
 const aNumero = f => { const [a, m, d] = f.split('-').map(Number); return Date.UTC(a, m - 1, d) / 864e5; };
+export const ahora = () => { const d = new Date(); return `${hoy()} ${dos(d.getHours())}:${dos(d.getMinutes())}`; };
 export const diasEntre = (a, b) => aNumero(b) - aNumero(a);
 export const restar = (f, n) => new Date((aNumero(f) - n) * 864e5).toISOString().slice(0, 10);
 export const diasDe = (p, h = hoy()) => diasEntre(p.ingreso, p.alta || h);
@@ -42,9 +44,10 @@ function reparar(s) {
     if (vistos.has(p.id)) { let k = 2; while (vistos.has(`${p.id}-${k}`)) k++; q = { ...p, id: `${p.id}-${k}` }; }
     vistos.set(q.id, texto);
     if ('falta' in q && typeof q.falta !== 'string') q = { ...q, falta: '' };
+    q = repararPaciente(q);
     pacientes.push(typeof q.edad === 'number' || q.edad === '' ? q : { ...q, edad: /^\d{1,3}$/.test(q.edad ?? '') ? +q.edad : '' });
   }
-  return { ...s, pacientes, umbral: Number.isInteger(s.umbral) && s.umbral >= 1 && s.umbral <= 99 ? s.umbral : 7, ultimaCopia: typeof s.ultimaCopia === 'string' && existe(s.ultimaCopia) ? s.ultimaCopia : null };
+  return { ...repararLista(s), pacientes, umbral: Number.isInteger(s.umbral) && s.umbral >= 1 && s.umbral <= 99 ? s.umbral : 7, ultimaCopia: typeof s.ultimaCopia === 'string' && existe(s.ultimaCopia) ? s.ultimaCopia : null };
 }
 export const existe = f => { if (!/^\d{4}-\d\d-\d\d$/.test(f)) return false; const d = new Date(f + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === f; };
 /* Una copia que viene de fuera sí se mira a fondo antes de aceptarla. */
@@ -133,13 +136,14 @@ export const camaBien = c => /^\d+[a-z]?$/i.test(c.trim()) ? T`Cama ` + c.trim()
 export const verCama = c => c.replace(/^(?:cama|leito) (?=\d)/i, T`Cama `);
 const unir = t => normal(t).replace(/(?<![a-z])(?:cama|leito)\s*(?=\d)/g, 'cama');
 const camaIgual = c => unir(camaBien(c)).replace(/\s+/g, ' ');
+export const mismaCama = (a, b) => camaIgual(a) === camaIgual(b);
 export const quienOcupa = (pacientes, cama, id) => /\d/.test(cama) ? pacientes.find(p => !p.alta && p.id !== id && camaIgual(p.cama) === camaIgual(cama)) : undefined;
 /* Busca todas las palabras, en cualquier orden. «cama 1» no trae la 12. */
 export function buscador(q) {
   const t = unir(q), numeros = /^[\d.\-\s]+$/.test(t) ? digitos(t) : '', palabras = t.split(/\s+/).filter(Boolean);
   return p => {
     if (!palabras.length || (numeros.length > 2 && digitos(p.cpf).includes(numeros))) return true;
-    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), normal(p.falta), cama].join('\n');
+    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), normal(p.falta), normal(p.alergias), ...(p.evoluciones ?? []).map(x => normal(x.texto)), ...(p.tratamientos ?? []).map(t => normal(nombreTrat(t))), cama].join('\n');
     return palabras.every(w => /^cama\d/.test(w) ? cama.split(' ').includes(w) : todo.includes(w));
   };
 }
@@ -169,8 +173,9 @@ export function sugerirFalta(pacientes) {
 /* Qué pasaría con la lista de ahora si se restaura una copia. */
 export function comparar(ahora, copia) {
   const a = new Map(ahora.map(p => [p.id, p])), c = new Map(copia.map(p => [p.id, p]));
-  const campos = ['nombre', 'edad', 'cpf', 'cama', 'ingreso', 'diagnostico', 'medicamento', 'alta'];
-  const distinto = (x, y) => campos.some(k => x[k] !== y[k]) || (x.falta ?? '') !== (y.falta ?? '') || !!x.listo !== !!y.listo;
+  /* Todos los campos, también los de versiones nuevas. Vacío, ausente y «no» son lo mismo. */
+  const plano = v => !v || (Array.isArray(v) && !v.length) || (v.estado === '' && !v.nota) ? '' : JSON.stringify(v);
+  const distinto = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].some(k => k === 'edad' ? x[k] !== y[k] : plano(x[k]) !== plano(y[k]));
   return { salen: ahora.filter(p => !c.has(p.id)), vuelven: copia.filter(p => !a.has(p.id)), cambian: copia.filter(p => a.has(p.id) && distinto(a.get(p.id), p)) };
 }
 /* «Ana, Bruno y 3 más» */
@@ -191,12 +196,20 @@ export function medDeEntrada(t, ingreso, h = hoy()) {
 
 /* Para papel y Excel: internados de más a menos días; altas de la más reciente a la más antigua. */
 export const paraLista = (l, h = hoy()) => ({ dentro: l.filter(p => !p.alta).sort((a, b) => diasDe(b, h) - diasDe(a, h) || a.nombre.localeCompare(b.nombre, 'es')), altas: l.filter(p => p.alta).sort((a, b) => b.alta.localeCompare(a.alta) || a.nombre.localeCompare(b.nombre, 'es')) });
-export function hojasExcel(l, h = hoy()) {
+export function hojasExcel(l, h = hoy(), mas = {}) {
   const { dentro, altas } = paraLista(l, h), dias = p => Math.max(0, diasDe(p, h));
   const quien = [[T`Nombre`, 30], [T`Edad`, 8], ['CPF', 17], [T`Cama`, 16], [T`Fecha de internación`, 14, 'fecha']], datos = p => [p.nombre, p.edad, p.cpf, p.cama, p.ingreso];
-  return [
+  const todos = [...dentro, ...altas], hojas = [
     { nombre: T`Internados`, columnas: [...quien, [T`Días al ${fechaCorta(h)}`, 13], [T`Puede salir`, 10], [T`Qué falta para salir`, 28], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: dentro.map(p => [...datos(p), dias(p), p.listo ? T`Sí` : '', p.falta ?? '', p.diagnostico, p.medicamento]) },
     { nombre: T`Altas`, columnas: [...quien, [T`Fecha de alta`, 14, 'fecha'], [T`Días internado`, 11], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: altas.map(p => [...datos(p), p.alta, dias(p), p.diagnostico, p.medicamento]) },
     { nombre: T`Medicamentos`, columnas: [[T`Paciente`, 30], [T`Cama`, 16], [T`Fecha`, 14, 'fecha'], [T`Medicamento`, 60]], filas: [...dentro, ...altas].flatMap(p => partirMed(p.medicamento).map(m => [p.nombre, p.cama, m.fecha, m.texto])) },
   ];
+  /* Solo si hay algo que contar. */
+  const trat = todos.flatMap(p => (p.tratamientos ?? []).map(t => [p.nombre, p.cama, nombreTrat(t), t.horas.join(', ') || T`Si hace falta`, t.inicio.slice(0, 10), t.fin.slice(0, 10), t.tomas.length]));
+  const evo = todos.flatMap(p => (p.evoluciones ?? []).map(x => [p.nombre, x.cuando.slice(0, 10), x.cuando.slice(11), x.texto, x.ta ?? '', x.fc ?? '', x.temp ?? '', x.sat ?? '']));
+  const nombres = new Map(l.map(p => [p.id, p.nombre])), citas = [...(mas.agenda ?? [])].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(c => [c.fecha, c.hora, c.titulo, nombres.get(c.paciente) ?? '', c.hecho ? T`Sí` : '']);
+  if (trat.length) hojas.push({ nombre: T`Tratamientos`, columnas: [[T`Paciente`, 30], [T`Cama`, 16], [T`Tratamiento`, 40], [T`Horario`, 24], [T`Desde`, 14, 'fecha'], [T`Hasta`, 14, 'fecha'], [T`Tomas dadas`, 12]], filas: trat });
+  if (evo.length) hojas.push({ nombre: T`Evolución`, columnas: [[T`Paciente`, 30], [T`Fecha`, 14, 'fecha'], [T`Hora`, 8], [T`Nota`, 60], [T`Presión`, 10], [T`Pulso`, 8], [T`Temp.`, 8], [T`Saturación`, 11]], filas: evo });
+  if (citas.length) hojas.push({ nombre: T`Agenda`, columnas: [[T`Fecha`, 14, 'fecha'], [T`Hora`, 8], [T`Qué`, 40], [T`Paciente`, 30], [T`Hecho`, 8]], filas: citas });
+  return hojas;
 }

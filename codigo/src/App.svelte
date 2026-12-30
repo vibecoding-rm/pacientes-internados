@@ -1,4 +1,11 @@
 <script>
+  import Panel from './Panel.svelte';
+  import Inicio from './Inicio.svelte';
+  import Camas from './Camas.svelte';
+  import Agenda from './Agenda.svelte';
+  import Guardia from './Guardia.svelte';
+  import Cerradura from './Cerradura.svelte';
+  import { porDar, renglones } from './clinica.ts';
   import { tick, untrack, flushSync } from 'svelte';
   import { flip } from 'svelte/animate';
   import { crossfade, fly, fade } from 'svelte/transition';
@@ -18,14 +25,18 @@
   const [enviar, recibir] = crossfade({ duration: MS, fallback: n => fade(n, { duration: MS }) });
   function leerBorrador() { const b = limpio(), g = borradores().nuevo; if (g) for (const c in b) if (typeof g[c] === 'string') b[c] = g[c]; return b; }
   const limpio = () => ({ dia: e.hoy, nombre: '', edad: '', ingreso: e.hoy, cama: '', cpf: '', diagnostico: '', medicamento: '' });
-  let borrador = $state(leerBorrador()), nota = $state(''), fija = $state.raw(null), anotando = $state(false), ultimo = $state(''), busca = $state(''), verAltas = $state(false), abierto = $state(null), encima = $state(''), nuevo = $state('');
+  let borrador = $state(leerBorrador()), nota = $state(''), fija = $state.raw(null), anotando = $state(false), ultimo = $state(''), busca = $state(''), vistaDe = $state('pizarra'), abierto = $state(null), encima = $state(''), nuevo = $state('');
+  const verAltas = $derived(vistaDe === 'altas');
+  let compacta = $state(false);
+  try { compacta = localStorage.getItem('pacientes-compacta') === '1'; const v = localStorage.getItem('pacientes-vista'); if (['inicio', 'camas', 'agenda', 'guardia'].includes(v)) vistaDe = v; } catch { /* sin preferencia */ }
+  const densidad = c => { compacta = c; try { localStorage.setItem('pacientes-compacta', c ? '1' : '0'); } catch { /* solo esta vez */ } };
   let exportar = $state(), ajustes = $state();
   /* Cambiar de idioma vuelve a cargar la página: antes se guarda la ficha abierta. */
   function hablar(i) { if (actual && !ficha.salir()) return false; elegirIdioma(i); return true; }
-  const conVentana = () => copias.abierta() || exportar.abierta() || ajustes.abierta();
+  const conVentana = () => document.querySelector("dialog[open]") || copias.abierta() || exportar.abierta() || ajustes.abierta();
   let hora = $state(new Date().getHours()), ficha = $state(), boton = $state(), copias = $state(), tema = $state('dia');
   try { tema = localStorage.getItem('pacientes-tema') || 'dia'; } catch { /* sin preferencia */ }
-  $effect(() => { document.documentElement.dataset.tema = tema; try { localStorage.setItem('pacientes-tema', tema); } catch { /* solo esta visita */ } });
+  $effect(() => { document.documentElement.dataset.tema = tema; if (programa) programa.tema(tema); try { localStorage.setItem('pacientes-tema', tema); } catch { /* solo esta visita */ } });
   $effect(() => { const t = setInterval(() => { hora = new Date().getHours(); }, 60000); return () => clearInterval(t); });
 
   const saludo = $derived((hora >= 5 && hora < 12 ? T`Buenos días` : hora >= 12 && hora < 19 ? T`Buenas tardes` : T`Buenas noches`) + ', Yaydeling');
@@ -33,7 +44,9 @@
   const u = $derived(e.datos.umbral);
   const dentro = $derived(e.datos.pacientes.filter(p => !p.alta));
   const largos = $derived(dentro.filter(p => diasDe(p, e.hoy) >= u).length);
-  const vacia = $derived(!dentro.length && !verAltas && !e.roto);
+  const vacia = $derived(!dentro.length && vistaDe === 'pizarra' && !e.roto);
+  const cuentas = $derived({ guardia: porDar(dentro, e.ahora, 0).length, agenda: (e.datos.agenda ?? []).filter(c => c.fecha === e.hoy && !c.hecho).length });
+  const TITULOS = { camas: T`Mapa de camas`, agenda: T`Agenda`, guardia: T`Pase de guardia`, altas: T`Altas` };
   const orden = (a, b) => diasDe(b, e.hoy) - diasDe(a, e.hoy) || a.nombre.localeCompare(b.nombre, 'es');
   const coincide = $derived(buscador(busca));
   const visibles = $derived(dentro.filter(coincide).sort(orden));
@@ -78,7 +91,7 @@
   function reingreso(p) {
     const d = { nombre: p.nombre, edad: String(p.edad), cpf: p.cpf };
     if (actual && !ficha.salir()) return;
-    ultimo = ''; verAltas = false; busca = ''; anotando = true;
+    ultimo = ''; if (verAltas) vistaDe = 'pizarra'; busca = ''; anotando = true;
     if (aMedias) nota = T`Termina primero el paciente que estás anotando.`;
     else { borrador = { ...limpio(), ...d }; nota = T`${d.nombre} vuelve a internarse. Revisa la fecha y pon su cama.`; }
   }
@@ -90,7 +103,16 @@
   const vecinos = id => { const l = ronda.map(p => p.id), i = l.indexOf(id); return [...l.slice(i + 1), ...l.slice(0, Math.max(i, 0)).reverse()]; };
   function deshacer() { e.aviso.deshacer(); tick().then(() => { if (document.activeElement === document.body) boton?.focus(); }); }
   /* Cambia de vista cerrando antes la ficha, que es de la otra lista. */
-  function vista(v) { if (actual && !ficha.salir()) return; anotando = false; verAltas = v; }
+  function vista(v) {
+    if (v === vistaDe) return; if (actual && !ficha.salir()) return;
+    anotando = false; busca = ''; vistaDe = v; try { localStorage.setItem('pacientes-vista', v); } catch { /* solo esta vez */ }
+  }
+  /* La búsqueda cruza de la pizarra a las altas y al revés sin perderse. */
+  const cruzar = v => { const b = busca; vista(v); if (vistaDe === v) busca = b; };
+  const buscarEn = t => { vista('pizarra'); if (vistaDe === 'pizarra') busca = t; };
+  const antes = () => !actual || !!ficha.salir('esc');
+  function anotarEn(cama) { if (actual && !ficha.salir()) return; ultimo = ''; if (aMedias) nota = T`Termina primero el paciente que estás anotando.`; else { borrador = { ...limpio(), cama }; nota = ''; } anotando = true; }
+  async function imprimir(que) { if (programa) { exportar.abrir(que); return; } e.hoja = que; await tick(); window.print(); }
   function quitarAlta(p) {
     const { id, nombre, alta, ingreso } = p, otros = vecinos(id);
     if (abierto === id && !ficha.salir()) return;
@@ -146,43 +168,45 @@
     ondragover: x => { x.preventDefault(); encima = nombre; }, ondragleave: x => { if (!x.currentTarget.contains(x.relatedTarget)) encima = ''; }, ondrop: x => soltar(x, listo)
   });
   function tecla(x) {
+    if (x.ctrlKey && x.key.toLowerCase()==='k' && !conVentana()) {
+      x.preventDefault(); if (!document.querySelector('.busca')) vista('pizarra'); tick().then(() => document.querySelector('.busca')?.select());
+    }
     if (x.key === 'Escape' && actual && !conVentana()) { document.activeElement?.blur(); ficha.salir('esc'); }
     else if (x.key === 'Escape' && anotando && !vacia && !conVentana()) cerrarNuevo();
   }
 </script>
 
-<svelte:window onbeforeprint={() => flushSync(() => { e.hoja ||= verAltas ? 'altas' : T`internados`; })} onkeydown={tecla} ondragover={x => { if (x.dataTransfer?.types.includes('Files')) x.preventDefault(); }} ondrop={x => { if (x.dataTransfer?.types.includes('Files')) x.preventDefault(); }} />
+<svelte:window onbeforeprint={() => flushSync(() => { e.hoja ||= e.cerrada ? '' : verAltas ? 'altas' : vistaDe === 'guardia' ? 'guardia' : 'internados'; })} onafterprint={() => { if (!programa) e.hoja = ''; }} onkeydown={tecla} ondragover={x => { if (x.dataTransfer?.types.includes('Files')) x.preventDefault(); }} ondrop={x => { if (x.dataTransfer?.types.includes('Files')) x.preventDefault(); }} />
 
 {#snippet carta(p)}
   {@const n = diasDe(p, e.hoy)}
   <button class={['carta', tono(n, u)]} class:abierta={abierto === p.id} class:nueva={nuevo === p.id} data-id={p.id} draggable="true"
     ondragstart={x => { x.dataTransfer.setData('text/plain', p.id); x.dataTransfer.effectAllowed = 'move'; }} onclick={() => abrir(p.id)} title={[p.nombre, verCama(p.cama), p.diagnostico, p.falta && T`Falta: ` + p.falta].filter(Boolean).join('\n')}
-    style:--lleno={(n ? Math.min(100, Math.round(n / u * 100)) : -16) + '%'}
+    style:--lleno={Math.min(100, Math.round(n / u * 100)) + '%'}
     aria-label={`${p.nombre}, ${enDias(n)}${p.cama ? ', ' + verCama(p.cama) : ''}${p.diagnostico ? ', ' + p.diagnostico : ''}${p.falta ? T`, falta: ` + p.falta : ''}`}>
     <span class="arriba"><b>{n}</b><small>{n === 1 ? T`día` : T`días`}</small><i>{verCama(p.cama)}</i></span>
     <span class="nombre">{p.nombre}{#if p.edad !== '' && repetidos.has(normal(p.nombre))}<small>, {plural(p.edad, T`año`, T`años`)}</small>{/if}</span>
     <span class="dx">{p.diagnostico}</span>
+    {#if p.alergias || p.pase?.estado === 'grave' || p.pase?.estado === 'vigilar'}<span class="senas">{#if p.pase?.estado === 'grave'}<i>{T`Grave`}</i>{:else if p.pase?.estado === 'vigilar'}<i>{T`Vigilar`}</i>{/if}{#if p.alergias}<i title={p.alergias}>{T`Alergias`}</i>{/if}</span>{/if}
     {#if p.falta}<span class="falta"><span><b>{T`Falta:`}</b> {p.falta}</span></span>{/if}
   </button>
 {/snippet}
 
 {#snippet nuevoPaciente(primera)}<Nuevo b={borrador} guardar={anotar} cerrar={cerrarNuevo} {primera} {ultimo} {nota} />{/snippet}
 
-<div class="todo" class:programa={!!programa} class:pocas={dentro.length <= 12}>
-  <div class="cabeza">
+{#if e.cerrada}<Cerradura />{:else}
+<div class="todo" class:compacta class:programa={!!programa} class:pocas={dentro.length <= 12}>
+  <Panel bind:botonAltas vista={vistaDe} ir={vista} {ajustes} {copias} {exportar} {faltaCopia} {cuentas} {antes} />
+  <div class="columna">
   <header class="banda">
     {#if vacia}<div class="quien solo"></div>{:else}
-    <div class="quien"><h1>{verAltas ? T`Altas` : saludo}</h1>
-      <p>{#if e.roto}{e.roto}{:else if verAltas}{T`${plural(conAlta, T`paciente`, T`pacientes`)} con alta, ${altasSemana} en los últimos 7 días`}{:else if dentro.length}{T`${plural(dentro.length, T`internado`, T`internados`)}, ${largos} con ${enDias(u)} o más`}{:else}{T`La pizarra está vacía`}{/if}</p></div>
-    <div class="horizonte" class:nadie={verAltas} aria-hidden="true">{#each verAltas ? [] : porDias as p (p.id)}{@const n = diasDe(p, e.hoy)}<button class={tono(n, u)} class:apagada={!coincide(p)} tabindex="-1" title={`${p.nombre}, ${enDias(n)}`} style:height={12 + n / maximo * 88 + '%'} onclick={() => abrir(p.id)}></button>{/each}</div>
-    <input class="busca" type="search" bind:value={busca} placeholder={verAltas ? T`Buscar entre las altas` : T`Buscar paciente`} aria-label={T`Buscar por nombre, cama, diagnóstico o CPF`}>
+    <div class="quien"><h1>{TITULOS[vistaDe] ?? saludo}</h1>
+      <p>{#if e.roto}{e.roto}{:else if verAltas}{T`${plural(conAlta, T`paciente`, T`pacientes`)} con alta, ${altasSemana} en los últimos 7 días`}{:else if dentro.length}{T`${plural(dentro.length, T`internado`, T`internados`)}, ${largos} con ${enDias(u)} o más`}{:else}{T`No hay nadie internado`}{/if}</p></div>
+    {#if vistaDe === 'pizarra'}<div class="horizonte" aria-hidden="true">{#each porDias as p (p.id)}{@const n = diasDe(p, e.hoy)}<button class={tono(n, u)} class:apagada={!coincide(p)} tabindex="-1" title={`${p.nombre}, ${enDias(n)}`} style:height={12 + n / maximo * 88 + '%'} onclick={() => abrir(p.id)}></button>{/each}</div>{/if}
+    {#if verAltas || vistaDe === 'pizarra'}<input class="busca" type="search" bind:value={busca} placeholder={verAltas ? T`Buscar entre las altas` : T`Buscar paciente` + '   Ctrl K'} aria-label={T`Buscar por nombre, cama, diagnóstico o CPF`}>{/if}
+    {#if !verAltas}<button class="principal anota" bind:this={boton} disabled={!!e.roto} aria-expanded={anotando} onclick={abrirNuevo}>{aMedias && !anotando ? T`Seguir anotando` : T`Anotar paciente`}</button>{/if}
     {/if}
-    {#if verAltas || e.datos.pacientes.length}<button class="fino" bind:this={botonAltas} onclick={() => vista(!verAltas)}>{verAltas ? T`Volver a la pizarra` : T`Ver altas` + (conAlta ? ` (${conAlta})` : '')}</button>{/if}
-    <button class="fino" onclick={() => exportar.abrir(verAltas)}>{T`Exportar`}</button>
-    <button class={['fino', faltaCopia && 'pide']} onclick={() => { copias.abrir(); }}>{faltaCopia ? T`Falta guardar copia` : T`Copias`}</button>
-    <button class="fino" onclick={() => ajustes.abrir()}>{T`Ajustes`}</button>
   </header>
-  </div>
 
   {#if relojMal}<div class="fallo" role="alert">{T`Hay fechas posteriores a hoy. Revisa la fecha de la laptop: los días pueden salir mal.`}</div>{/if}
   {#if e.recuperada}<div class="fallo" role="alert">{e.recuperada} <button onclick={() => { e.recuperada = ''; }}>{T`Entendido`}</button></div>{/if}
@@ -197,10 +221,13 @@
   {:else}
   <div class="cuerpo">
     {#if verAltas}
-      <Altas {altas} total={conAlta} {busca} {abierto} {abrir} {reingreso} {MS} enPizarra={visibles.length} volver={() => vista(false)} />
+      <Altas {altas} total={conAlta} {busca} {abierto} {abrir} {reingreso} {MS} enPizarra={visibles.length} volver={() => cruzar('pizarra')} />
+    {:else if vistaDe === 'inicio'}<Inicio {dentro} {abrir} buscar={buscarEn} ir={vista} />
+    {:else if vistaDe === 'camas'}<Camas {abrir} {abierto} {anotarEn} {MS} />
+    {:else if vistaDe === 'agenda'}<Agenda {abrir} />
+    {:else if vistaDe === 'guardia'}<Guardia {abrir} {abierto} {imprimir} {MS} />
     {:else}
       <div class="lado">
-      <button class="sol anota" bind:this={boton} disabled={!!e.roto} aria-expanded={anotando} onclick={abrirNuevo}>{aMedias && !anotando ? T`Seguir anotando` : T`Anotar paciente`}</button>
       <section class="salen" class:encima={encima === 'salen'} aria-label={T`Pueden salir`} {...zona('salen', true)}>
         <h2>{T`Pueden salir`} <span>{salen.length}</span></h2>
         {#each salen as p (p.id)}
@@ -210,6 +237,7 @@
       </div>
       <main class="pizarra" class:encima={encima === 'siguen'} aria-label={T`Siguen internados`} {...zona('siguen', false)}>
         <div class="titulo">
+          <div class="segmento" role="group" aria-label={T`Tamaño`}><button aria-pressed={!compacta} onclick={() => densidad(false)}>{T`Tarjetas`}</button><button aria-pressed={compacta} onclick={() => densidad(true)}>{T`Lista compacta`}</button></div>
           <div class="umbral" role="group" aria-label={T`Desde cuántos días cambia de color`}>{T`Avisar desde`}
             <button aria-label={T`Un día menos`} onclick={() => umbral(u - 1)}>−</button><b aria-live="polite">{enDias(u)}</b><button aria-label={T`Un día más`} onclick={() => umbral(u + 1)}>+</button></div></div>
         {#each franjas as f (f.t)}
@@ -223,83 +251,81 @@
           </section>
         {/each}
         {#if !siguen.length}<div class="vacio"><p>{busca ? (salen.length ? T`Solo coincide en «Pueden salir».` : T`Nadie coincide en la pizarra.`) : dentro.length ? T`Todos pueden salir.` : T`Abre «Copias» y restaura la última.`}</p></div>{/if}
-        {#if busca && altas.length}<p class="tambien"><button onclick={() => vista(true)}>{T`${plural(altas.length, T`coincide`, T`coinciden`)} en las altas`}</button></p>{/if}
+        {#if busca && altas.length}<p class="tambien"><button onclick={() => cruzar('altas')}>{T`${plural(altas.length, T`coincide`, T`coinciden`)} en las altas`}</button></p>{/if}
       </main>
     {/if}
-    {#if actual}{#key actual.id}<Ficha p={actual} {cerrar} {ir} {lugar} total={ronda.length} alta={darAlta} quitar={quitarAlta} {reingreso} {borrar} bind:this={ficha} />{/key}{:else if anotando && !verAltas}{@render nuevoPaciente(false)}{/if}
+    {#if actual}{#key actual.id}<Ficha p={actual} {cerrar} {ir} {lugar} total={ronda.length} alta={darAlta} quitar={quitarAlta} {reingreso} {borrar} {imprimir} bind:this={ficha} />{/key}{:else if anotando && !verAltas}{@render nuevoPaciente(false)}{/if}
   </div>
   {/if}
+  </div>
 </div>
 
 {#if e.hoja}<Hoja />{/if}
 <Copias bind:this={copias} falta={faltaCopia} alRestaurar={() => { abierto = null; }} />
 <Exportar bind:this={exportar} />
-<Ajustes bind:this={ajustes} bind:tema {hablar} />
+<Ajustes bind:this={ajustes} bind:tema {hablar} {antes} />
 
 <p class="oculto" role="status">{e.aviso ? e.aviso.texto + (e.aviso.deshacer ? T` Puedes deshacerlo.` : '') : ''}</p>
 {#if e.aviso}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="aviso" class:conpanel={!!actual || anotando || vacia} transition:fly={{ y: 20, duration: MS }} onmouseenter={pausar} onmouseleave={contar}><span>{e.aviso.texto}</span>{#if e.aviso.deshacer}<button onclick={deshacer} onfocus={pausar} onblur={contar}>{T`Deshacer`}</button>{/if}</div>
 {/if}
+{/if}
 
 <style>
-  .todo{height:100vh;display:flex;flex-direction:column}
-  .cabeza{background:var(--banda)}
-  .banda{color:var(--banda-texto);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 22px}
+  .todo{height:100vh;display:flex}.columna{flex:1;min-width:0;display:flex;flex-direction:column}
+  .banda{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding:14px 24px 12px;border-bottom:1px solid var(--linea)}
   /* En el programa: se arrastra la ventana por la banda y se deja sitio a minimizar, ampliar y cerrar. */
-  .programa .banda{-webkit-app-region:drag;padding-right:calc(100vw - env(titlebar-area-width,100vw) + 14px)}
+  .programa .banda{-webkit-app-region:drag;padding-right:calc(100vw - env(titlebar-area-width,100vw) + 14px)}.programa :global(.riel){-webkit-app-region:drag}.programa :global(.riel button){-webkit-app-region:no-drag}
   .quien{margin-right:14px}.quien.solo{margin-right:auto}
   .horizonte{flex:1 1 112px;min-width:0;height:46px;display:flex;gap:min(2px,1%);align-items:flex-end;justify-content:flex-end;margin-right:12px}
-  .horizonte button{flex:0 1 13px;min-width:0;padding:0;border:0;border-radius:3px 3px 0 0;background:#5aa78a;transition:height .3s,opacity .2s}
-  .horizonte button.largo{background:var(--barra-larga)}.horizonte button.muy{background:#e0466f}.horizonte button:hover{background:var(--sol)}.horizonte button.apagada{opacity:.2}
-  h1{font-size:26px}.quien p{color:var(--banda-suave)}
+  .horizonte button{flex:0 1 13px;min-width:0;padding:0;border:0;border-radius:3px 3px 0 0;background:var(--barra);transition:height .3s,opacity .2s}
+  .horizonte button.largo{background:var(--barra-larga)}.horizonte button.muy{background:var(--muy)}.horizonte button:hover{background:var(--palma)}.horizonte button.apagada{opacity:.2}
+  h1{font-size:23px;letter-spacing:-.025em}.quien p{color:var(--suave)}
   .busca{flex:0 1 270px;width:auto;min-width:150px}
-  .fino{background:transparent;color:var(--banda-texto);border-color:var(--banda-suave)}.fino:hover{background:#ffffff1f;border-color:#fff}.pide{border-color:var(--sol);color:var(--sol);font-weight:600}
   .fallo{background:var(--sol);color:var(--en-sol);padding:8px 22px}.fallo button{color:var(--tinta)}
   .cuerpo{flex:1;min-height:0;display:flex}
   .cuerpo h2{font-size:19px}.cuerpo h2 span{font-weight:400;color:var(--suave);margin-left:4px}
-  .lado{width:clamp(204px,11vw,300px);flex:none;margin:12px 0 12px 12px;display:flex;flex-direction:column;gap:10px;min-height:0}
-  .anota{flex:none;font-size:18px;padding:12px 8px;border-radius:12px}.anota:hover{border-color:var(--tinta)}
-  .salen{flex:1;min-height:0;overflow:auto;background:var(--salen);border-radius:12px;padding:12px 12px 24px;display:flex;flex-direction:column;gap:10px}
+  .lado{width:clamp(204px,11vw,300px);flex:none;margin:12px 0 12px 12px;display:flex;flex-direction:column;min-height:0}
+  .anota{flex:none;padding:9px 16px;margin-left:auto}
+  .salen{flex:1;min-height:0;overflow:auto;background:var(--salen);border-radius:14px;padding:12px 12px 24px;display:flex;flex-direction:column;gap:10px}
   .hueco{border:2px dashed var(--borde);border-radius:8px;padding:26px 14px;text-align:center;color:var(--suave)}
-  .encima{box-shadow:inset 0 0 0 4px var(--sol)}
+  .encima{box-shadow:inset 0 0 0 3px var(--palma)}
   .pizarra{position:relative;flex:1;min-width:0;overflow:auto;padding:14px 22px 80px}
-  .titulo{position:absolute;top:9px;right:22px}
+  .titulo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
   .umbral{display:flex;align-items:center;gap:7px;font-size:15px}
   .umbral button{padding:0;width:30px;height:30px;font-size:18px;line-height:1}.umbral b{min-width:54px;text-align:center}
   .franja+.franja{margin-top:16px}
   h3{margin:0 0 7px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}h3 span{font-weight:400;color:var(--suave)}
   h3 i{width:13px;height:13px;border-radius:3px;background:var(--nivel);box-shadow:inset 0 0 0 1px var(--borde)}h3 i.largo{background:var(--larga);box-shadow:none}h3 i.muy{background:var(--muy);box-shadow:none}
-  .irse{padding:5px;border-radius:0 0 10px 10px;border-color:transparent;background:var(--palma);color:var(--en-palma);font-weight:600;font-size:15px}
-  .salen .carta{border-radius:10px 10px 0 0}
+  .irse{padding:6px;border-radius:0 0 13px 13px;border-color:transparent;background:var(--palma);color:var(--en-palma);font-weight:600;font-size:15px}
+  .salen .carta{border-radius:13px 13px 0 0}
   /* Todo en la tarjeta va en em: en una pantalla grande crece entera, y más si hay pocos pacientes. */
   .todo{--talla:clamp(16px,13.8px + .16vw,19px)}.todo.pocas{--talla:clamp(16px,11.4px + .335vw,23px)}
   .cartas,.sitio{font-size:var(--talla)}
   .cartas{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.125em,1fr));gap:.56em}
   .pocas .cartas{grid-template-columns:repeat(auto-fill,minmax(12.5em,1fr))}
   .sitio{display:grid;flex:none;grid-template-rows:1fr auto}
-  /* La ficha se llena de abajo arriba con los días, hasta el límite que ella pone. */
-  .carta{position:relative;width:100%;min-height:6.44em;padding:.44em .62em .5em;text-align:left;display:flex;flex-direction:column;border:0;border-radius:10px;overflow:hidden;cursor:grab;line-height:1.22;
-    background:linear-gradient(to top,var(--nivel) calc(var(--lleno) - 16%),var(--hoja) calc(var(--lleno) + 16%));transition:transform .16s,box-shadow .16s;box-shadow:0 1px 0 var(--linea)}
-  .carta:hover{transform:translateY(-3px);box-shadow:0 6px 14px #0b2f2633}.carta:active{cursor:grabbing}
-  .carta.largo{background:var(--larga);color:var(--en-larga)}.carta.muy{background:var(--muy);color:#fff}
-  .carta.abierta{box-shadow:0 0 0 3px var(--sol),0 0 0 5px var(--tinta)}
-  .arriba{display:flex;align-items:baseline;gap:4px;font-family:var(--cifra)}.arriba b{font-size:1.875em;line-height:1;font-weight:600}.arriba small{font-size:.875em}
+  .carta{position:relative;width:100%;min-height:6.7em;padding:.7em .8em;text-align:left;display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:13px;overflow:hidden;cursor:grab;line-height:1.24;background:var(--hoja);box-shadow:var(--sombra);transition:transform .18s var(--curva),box-shadow .18s,border-color .18s}
+  /* La barra de arriba se llena con los días, hasta el límite que ella pone. */
+  .carta::before{content:"";position:absolute;inset:0 auto auto 0;height:4px;width:var(--lleno);border-radius:0 4px 4px 0;background:var(--barra);transition:width .5s var(--curva)}.carta.largo::before{background:var(--barra-larga)}.carta.muy::before{background:var(--muy)}
+  .carta:hover{transform:translateY(-3px);box-shadow:var(--sombra2);border-color:color-mix(in srgb,var(--palma) 45%,var(--linea))}.carta:active{cursor:grabbing}
+  .carta.abierta{border-color:var(--palma);box-shadow:0 0 0 2px var(--palma)}
+  .arriba{display:flex;align-items:baseline;gap:4px;font-family:var(--cifra)}.arriba b{font-size:1.75em;line-height:1;font-weight:680;letter-spacing:-.04em}.largo .arriba b{color:var(--en-larga)}.muy .arriba b{color:var(--hibisco)}.arriba small{font-size:.875em}
   .arriba i{margin-left:auto;font-style:normal;font-size:.94em;font-weight:600;text-align:right;overflow-wrap:anywhere;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:6.1em}
   .nombre{font-weight:600;font-size:.97em;margin-top:.2em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;flex:none}
   .nombre small{font-size:.9em}
-  .dx{font-size:.875em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
-  .falta{font-size:.875em;line-height:1.25;margin:auto -.72em -.58em;padding:.36em .72em .42em;background:color-mix(in srgb,var(--tinta) 9%,transparent);flex:none}
-  .falta span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.dx:not(:last-child){margin-bottom:.4em}
-  .falta b{font-weight:600}.largo .falta{background:#4d0a201f}.muy .falta{background:#0000003d}
+  .dx{color:var(--suave);font-size:.875em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+  .falta{font-size:.875em;line-height:1.3;margin-top:auto;padding-top:.55em;flex:none}.falta span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.falta b{font-weight:600}
+  .senas{display:flex;flex-wrap:wrap;gap:4px;margin-top:.35em}.senas i{font-style:normal;font-size:.8em;font-weight:600;border-radius:99px;padding:0 .65em;line-height:1.6;background:color-mix(in srgb,var(--hibisco) 14%,transparent);color:var(--hibisco)}
+  .compacta .cartas{grid-template-columns:1fr;gap:4px}.compacta .pizarra .carta{display:grid;grid-template-columns:190px minmax(0,1.2fr) minmax(0,1.2fr) 146px minmax(0,1.5fr);align-items:center;gap:14px;min-height:0;padding:7px 14px;font-size:14.5px;border-radius:9px}.compacta .pizarra .carta>*{margin:0;padding:0}.compacta .pizarra .falta{grid-column:5}.compacta .pizarra .arriba b{font-size:1.25em}.compacta .pizarra .carta:hover{transform:none}
   :global(.vuelo){position:fixed;z-index:6;pointer-events:none;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;line-height:1.22;box-shadow:0 14px 30px #0b2f2655}
   .vacio{text-align:center;padding:60px 20px 0;font-size:20px;color:var(--suave)}
   @media(prefers-reduced-motion:no-preference){.nueva{animation:llega .7s ease-out}@keyframes llega{0%{transform:scale(.7)}60%{transform:scale(1.06)}}}
   .tambien{text-align:center;margin-top:18px}
-  .aviso{position:fixed;left:50%;translate:-50% 0;bottom:18px;z-index:5;display:flex;gap:16px;align-items:center;min-height:50px;max-width:92vw;background:var(--banda);color:var(--banda-texto);border:1px solid var(--banda-suave);border-radius:8px;padding:8px 10px 8px 18px}
+  .aviso{position:fixed;left:50%;translate:-50% 0;bottom:18px;z-index:5;display:flex;gap:16px;align-items:center;min-height:50px;max-width:92vw;background:var(--banda);color:var(--banda-texto);border-radius:12px;box-shadow:var(--sombra2);padding:8px 10px 8px 18px}
   .aviso button{background:transparent;border-color:var(--sol);color:var(--sol);font-weight:600}
-  .aviso.conpanel{left:calc((100vw - 410px) / 2);max-width:calc(100vw - 440px)}
+  .aviso.conpanel{left:calc((100vw - 430px) / 2);max-width:calc(100vw - 460px)}
   @media(max-width:1180px){.horizonte{display:none}.quien{margin-right:auto}.busca{flex:1 1 110px;width:auto;min-width:0;max-width:270px}}
-  @media(max-width:1180px){.titulo{position:static;margin-bottom:10px}}
-  @media(max-width:760px){.aviso.conpanel{left:50%;max-width:92vw}.lado{margin:12px}.todo{height:auto;min-height:100vh}.inicio{flex:none}.cuerpo{flex-direction:column}.lado{width:auto}.salen{padding-bottom:14px}.pizarra{overflow:visible}.busca{flex:1 0 100%;max-width:none}}
+  @media(max-width:760px){.aviso.conpanel{left:50%;max-width:92vw}.lado{margin:12px}.todo{flex-direction:column;height:auto;min-height:100vh}.inicio{flex:none}.cuerpo{flex-direction:column}.lado{width:auto}.salen{padding-bottom:14px}.pizarra{overflow:visible}.busca{flex:1 0 100%;max-width:none}}
 </style>

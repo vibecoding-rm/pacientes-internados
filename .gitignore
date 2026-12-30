@@ -16,3 +16,7 @@ Copia de pacientes*.json
 *.xlsx
 *.pdf
 codigo/Pacientes-version-anterior.html
+
+codigo/dist-lab/
+codigo/src-tauri/target/
+codigo/src-tauri/gen/

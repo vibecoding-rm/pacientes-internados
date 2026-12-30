@@ -1,14 +1,18 @@
 # Pacientes de Yaydeling
+Consulta [la guía de evaluación](GUIA.md) para la demo, las funciones nuevas y los límites de seguridad.
 
 Pizarra de pacientes internados. Funciona sin internet en Windows 10 y 11, en español y portugués.
 
-- Cuenta los días de internación y destaca a quien lleva más tiempo.
-- Ficha con nombre, edad, CPF, cama, diagnóstico, medicamentos por fecha y qué falta para salir.
-- Altas, reingresos, búsqueda, y deshacer.
-- Base de datos en la laptop, copia diaria y copia automática en una USB.
-- Exporta a Excel y PDF, e imprime.
+- Pizarra que cuenta los días de internación y destaca a quien lleva más tiempo.
+- Inicio con indicadores, mapa de camas, agenda y pase de guardia.
+- Ficha con alergias, diagnóstico, tratamientos con horario, evolución y qué falta para salir.
+- Altas, reingresos, búsqueda y deshacer.
+- Base de datos en la laptop, con contraseña y cifrado opcionales, copia diaria y copia automática en una USB.
+- Informes en PDF o papel, y Excel.
 
-El día de ingreso cuenta como día 0. Los datos no salen de la laptop.
+Lo nuevo de cada versión está en [CAMBIOS.md](CAMBIOS.md).
+
+El día de ingreso cuenta como día 0. Los datos no salen de la laptop. El programa ayuda a organizarse: no revisa dosis, interacciones ni valores.
 
 ## Instalar
 
@@ -26,6 +30,7 @@ Copy-Item dist/index.html programa/index.html
 cd programa
 npm ci
 npm test
+npm run prueba:escritorio
 npm run instalador
 ```
 
@@ -33,7 +38,8 @@ El instalador queda en `codigo/programa/salida`. `codigo/dist/index.html` es la 
 
 ## Dónde está cada cosa
 
-- `codigo/src`: las pantallas (Svelte). `logica.js` tiene las reglas y `pt.js` los textos en portugués.
-- `codigo/programa`: el programa de Windows (Electron) y la base de datos (SQLite).
+- `codigo/src`: las pantallas (Svelte). `logica.js` y `clinica.ts` tienen las reglas y `pt.js` los textos en portugués.
+- `codigo/programa`: el programa de Windows (Electron), la base de datos (SQLite) y el cifrado (`cripto.cjs`).
+- `codigo/src-tauri`: el mismo programa hecho en Rust con Tauri 2, con la misma página y la misma base. Está en pruebas y todavía no sustituye al de Electron.
 
 No subas aquí copias ni listas de pacientes reales.

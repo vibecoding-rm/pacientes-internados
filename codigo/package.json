@@ -1,2 +1,21 @@
-{"name":"pacientes-pizarra","private":true,"version":"3.0.0","type":"module","scripts":{"build":"vite build","test":"node --test"},
-"devDependencies":{"svelte":"5.63.1","vite":"8.4.6","vite-plugin-singlefile":"2.3.4","@sveltejs/vite-plugin-svelte":"7.4.0"}}
+{
+  "name": "pacientes-pizarra",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "svelte": "5.63.1",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@lucide/svelte": "^1.96.0",
+    "typescript": "^7.1.2"
+  }
+}

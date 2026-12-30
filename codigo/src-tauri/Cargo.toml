@@ -1,0 +1,39 @@
+[package]
+name = "yaydeling"
+version = "3.0.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.3"
+unicode-normalization = "0.1"
+zeroize = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+rfd = "0.15"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security_Cryptography", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+
+# Las pruebas derivan contraseñas de verdad: sin optimizar tardan medio minuto.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

@@ -1,6 +1,8 @@
 <script>
+  import { proteger, abrirCopia } from './proteccion.js';
+  let clave=$state(''), repetir=$state(''), ocupado=$state(false);
   import { tick } from 'svelte';
-  import { e, programa, elegirArchivo, reconectar, guardarCopia, restaurar, mirarRescates, recuperarBorrado } from './almacen.svelte.js';
+  import { e, programa, ponerEstado, elegirArchivo, reconectar, guardarCopia, restaurar, mirarRescates, recuperarBorrado } from './almacen.svelte.js';
   import { leerCopia, comparar, nombrar, haceDias, diasEntre, fechaCorta, plural } from './logica.js';
   import { T, LOC } from './idioma.js';
   let { falta, alRestaurar } = $props();
@@ -9,6 +11,20 @@
   export function abrir() { guardada = null; error = ''; copia = null; mirarRescates(); if (programa) { guardados = programa.dias(); dia = guardados.find(d => d !== e.hoy) || guardados[0] || ''; } ventana.showModal(); }
   export const abierta = () => !!ventana?.open;
 
+  async function protegerUSB() {
+    if (clave.length<12 || clave!==repetir) {
+      error=T`Repite la misma contraseña de 12 caracteres o más.`;
+      return;
+    }
+    ocupado=true;
+    try {
+      const estado=await programa.protegerUSB(clave);
+      ponerEstado(estado);
+      error=estado.error;
+      clave=repetir='';
+    } catch { error=T`No se pudo completar la operación.`; }
+    finally { ocupado=false; }
+  }
   const sola = $derived(programa && e.archivo && !e.archivoError && e.archivoHora);
   const hay = $derived(e.datos.pacientes.length > 0 && !e.roto);
   const dias = $derived(e.datos.ultimaCopia ? diasEntre(e.datos.ultimaCopia, e.hoy) : null);
@@ -18,15 +34,28 @@
   const igual = $derived(dif && !e.roto && !dif.salen.length && !dif.vuelven.length && !dif.cambian.length);
 
   const foco = () => tick().then(() => titulo?.focus());
-  async function guardar() { const r = await guardarCopia(); error = r.error; if (r.nombre) { guardada = r; foco(); } }
+  async function guardar() {
+    if (clave!==repetir || (clave && clave.length<12)) { error=T`Repite la misma contraseña de 12 caracteres o más.`; return; }
+    ocupado=true;
+    try { const r = await guardarCopia(clave); error = r.error; if (r.nombre) { guardada = r; clave=repetir=''; foco(); } }
+    catch { error=T`No se pudo guardar la copia.`; }
+    finally { ocupado=false; }
+  }
   const decir = iso => { const t = new Date(iso); return t.toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' }) + T` a las ` + t.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }); };
   const poner = (datos, titulo) => { copia = { datos, titulo, n: cuenta(datos.pacientes) }; foco(); };
   async function respaldo() { error = await elegirArchivo(); }
+  /* Solo una copia cifrada puede fallar por la contraseña; lo demás lo explica leerCopia. */
+  async function abrir2(texto) {
+    let d; try { d = JSON.parse(texto); } catch { return texto; }
+    if (!d?.protegida) return texto;
+    if (!clave) throw Error(T`Esta copia está cifrada. Escribe arriba su contraseña y elígela otra vez.`);
+    try { return await abrirCopia(texto, clave); } catch { throw Error(T`Archivo dañado o contraseña incorrecta.`); }
+  }
   async function mirar(f) {
     error = ''; guardada = null; encima = false;
     if (!f) return;
     try {
-      const { datos, hecha } = leerCopia(await f.text());
+      const { datos, hecha } = leerCopia(await abrir2(await f.text()));
       poner(datos, hecha ? T`«${f.name}», copia hecha el ${decir(hecha)}.` : T`«${f.name}», archivo del ${decir(f.lastModified)}.`);
     } catch (x) { error = x.message; }
   }
@@ -37,7 +66,7 @@
   }
 </script>
 
-<dialog bind:this={ventana} aria-labelledby="tCopias">
+<dialog onclose={()=>clave=repetir=''} bind:this={ventana} aria-labelledby="tCopias">
   <header><h2 id="tCopias" tabindex="-1" bind:this={titulo}>{copia ? T`Antes de restaurar` : T`Copias`}</h2><button onclick={() => ventana.close()}>{T`Cerrar`}</button></header>
   {#if error}<p class="aviso" role="alert">{error}</p>{/if}
 
@@ -71,10 +100,21 @@
         {:else}<p>{T`Está en`} «<b>{guardada.nombre}</b>», {T`donde la elegiste.`}</p>{/if}
       {:else}
         <div class="renglon"><div><p class="grande">{sola ? T`Respaldo al día` : dias === null ? T`Todavía no hay copia` : haceDias(dias)}</p><p>{sola ? T`Copiado a las ${e.archivoHora}. Se actualiza solo con cada cambio.` : dias === null ? T`${plural(e.datos.pacientes.length, T`paciente está`, T`pacientes están`)} solo en ${programa ? T`esta laptop` : T`este navegador`}.` : T`Última copia: ${fechaCorta(e.datos.ultimaCopia)}.`}</p></div>
-          <button class="principal" onclick={guardar}>{T`Guardar copia`}</button></div>
+          <button class="principal" disabled={ocupado} onclick={guardar}>{T`Guardar copia`}</button></div>
       {/if}
     </section>
     <p class="suave">{programa ? T`La lista está en la base de datos de esta laptop. Una copia en la USB la salva si la laptop falla o se pierde.` : T`La lista vive en este navegador. Una copia en la USB la salva si se borra el historial o falla la laptop.`}</p>
+
+    {#if !guardada}<section class="otra claves"><h3>{T`Contraseña de las copias`}</h3>
+    <label>{T`Contraseña para abrir o cifrar la copia manual`}<input autocomplete="off" type="password" bind:value={clave}/></label>
+    {#if clave}<label>{T`Repetir solo al guardar`}<input autocomplete="new-password" type="password" bind:value={repetir}/></label>{/if}
+    <p class="suave">{T`Sin contraseña la copia manual no se cifra. No se pueden recuperar contraseñas perdidas.`}</p>
+    {#if e.admiteCifrado}
+      <h4>{e.cifrada ? T`USB cifrada` : T`USB sin cifrar`}</h4>
+      <p class="suave">{T`Activa el cifrado antes de elegir la carpeta. Se aplica a futuros respaldos automáticos externos. Las copias anteriores y la base local no cambian.`}</p>
+      <button type="button" disabled={ocupado || !clave} onclick={protegerUSB}>{e.cifrada ? T`Cambiar clave USB` : T`Usar esta contraseña para la USB`}</button>
+    {/if}
+    </section>{/if}
 
     {#if e.puedeArchivo && hay}
       <section class="renglon otra">
@@ -82,7 +122,7 @@
           {#if !e.archivo}<p class="suave">{programa ? T`Elige la USB una vez: cada día se guardará en ella una copia, sola y al día.` : T`Elige un archivo una vez y se actualizará solo con cada cambio.`}</p>
           {:else if e.archivoError}<p class="error">{T`Está parado: «${e.archivo}» no se actualiza.`}</p>
           {:else}<p class="suave">{e.archivoHora ? (programa ? T`En «${e.archivo}».` : T`Al día en «${e.archivo}», a las ${e.archivoHora}.`) : T`Se guarda en «${e.archivo}».`}</p>{/if}</div>
-        <div class="acciones">{#if e.archivo && e.archivoError}<button class="principal" onclick={reconectar}>{T`Volver a conectar`}</button>{/if}<button onclick={respaldo}>{e.archivo ? (programa ? T`Cambiar carpeta` : T`Cambiar archivo`) : programa ? T`Elegir USB` : T`Activar`}</button></div>
+        <div class="acciones">{#if e.archivo && e.archivoError}<button class="principal" onclick={reconectar}>{T`Volver a conectar`}</button>{/if}<button disabled={ocupado} onclick={respaldo}>{e.archivo ? (programa ? T`Cambiar carpeta` : T`Cambiar archivo`) : programa ? T`Elegir USB` : T`Activar`}</button></div>
       </section>
     {/if}
 
@@ -106,13 +146,14 @@
 </dialog>
 
 <style>
-  dialog{border:0;border-radius:12px;padding:20px 24px 24px;width:min(600px,94vw);max-height:94vh;overflow:auto;background:var(--hoja);color:inherit}dialog::backdrop{background:#06201acc}
+  dialog{width:min(600px,94vw)}
   header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}h2{font-size:25px;outline:none;box-shadow:none}
-  h3{margin:0 0 2px;font-family:var(--cifra);font-size:18px;font-weight:600}
+  h3{margin:0 0 2px;font-size:18px;font-weight:600}
   .estado{background:var(--salen);border-radius:10px;padding:16px 18px;margin-bottom:10px}.estado.falta{background:var(--sol);color:var(--en-sol)}
   .falta .principal{background:var(--en-sol);border-color:var(--en-sol);color:var(--sol)}
-  .grande{font-family:var(--cifra);font-size:28px;font-weight:600;line-height:1.15;margin-bottom:3px}
+  .grande{font-size:28px;font-weight:600;line-height:1.15;margin-bottom:3px}
   .renglon{display:flex;gap:18px;align-items:center;justify-content:space-between}.renglon button{flex:none}
+  .claves{display:grid;gap:8px;justify-items:start}.claves h3,.claves p{margin:0}.claves label{width:100%;font-weight:600;font-size:14.5px}.claves label input{margin-top:3px}h4{margin:8px 0 0;font-size:15px}
   .acciones{display:flex;gap:8px;flex:none}
   .otra{border-top:1px solid var(--linea);margin-top:16px;padding-top:14px}
   ol{margin:8px 0 0;padding-left:22px}ol b{overflow-wrap:anywhere}
@@ -120,7 +161,7 @@
   .soltar:hover,.encima{background:var(--salen)}.encima{border-color:var(--sol)}.soltar:focus-within{outline:3px solid var(--sol);outline-offset:2px}
   .aviso{background:var(--larga);color:var(--en-larga);border-radius:8px;padding:9px 13px;margin-bottom:12px;font-weight:600}
   table{border-collapse:collapse;margin:14px 0;width:100%}table th{font-weight:400;text-align:left;padding:7px 0}thead th,tbody td{text-align:right!important;width:120px}
-  tbody tr{border-top:1px solid var(--linea)}tbody td{font-family:var(--cifra);font-size:25px;font-weight:600}
+  tbody tr{border-top:1px solid var(--linea)}tbody td{font-size:25px;font-weight:600}
   ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{overflow-wrap:anywhere}ul li{background:var(--salen);border-radius:8px;padding:9px 13px}ul .pierde{background:var(--larga);color:var(--en-larga)}
   .rescate{margin-top:8px}.rescate p{overflow-wrap:anywhere;min-width:0}
   select{font:inherit;color:inherit;background:var(--hoja);border:1px solid var(--borde);border-radius:6px;padding:6px 8px;margin-left:4px}.pie{font-size:14.5px;margin-top:12px}.enlace{border:0;background:none;padding:0;text-decoration:underline}

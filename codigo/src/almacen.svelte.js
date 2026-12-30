@@ -1,12 +1,14 @@
+import { proteger } from './proteccion.js';
 import { T, LOC } from './idioma.js';
-import { leer, listaNueva, hoy, diasEntre } from './logica.js';
+import { leer, listaNueva, hoy, ahora, diasEntre } from './logica.js';
+import { marcarToma, nombreTrat } from './clinica.ts';
 const LLAVE = 'pacientes-internados-v2';
 /* En el programa instalado la lista vive en su base de datos; en la página suelta, en el navegador. */
 export const programa = window.programa || null;
 const disco = programa ? { getItem: c => programa.leer(c), setItem: (c, v) => programa.escribir(c, v), removeItem: c => programa.escribir(c, null) }
   : { getItem: c => localStorage.getItem(c), setItem: (c, v) => localStorage.setItem(c, v), removeItem: c => localStorage.removeItem(c) };
 const NOESCRIBE = programa ? T`la laptop no dejó escribir en el disco.` : T`el navegador no dejó escribir en el disco.`;
-export const e = $state({ datos: listaNueva(), hoy: hoy(), roto: '', aviso: null, archivo: '', archivoError: '', archivoHora: '', antes: null, borrados: [], hoja: '', recuperada: '', puedeArchivo: !!programa || !!window.showSaveFilePicker });
+export const e = $state({ datos: listaNueva(), hoy: hoy(), ahora: ahora(), cerrada: false, seguridad: { cifrada: false, abierta: true, sola: false, llavero: false }, roto: '', aviso: null, archivo: '', archivoError: '', archivoHora: '', cifrada: false, admiteCifrado: false, antes: null, borrados: [], hoja: '', recuperada: '', puedeArchivo: !!programa || !!window.showSaveFilePicker });
 let archivo = null, cola = Promise.resolve(), reloj;
 
 export function avisar(texto, deshacer) { e.aviso = { texto, deshacer }; contar(); }
@@ -33,10 +35,25 @@ const CAMBIO = T`No se deshizo: ese dato cambió después.`;
 export function cambiar(id, campos, texto, atras) {
   return intentar(d => Object.assign(buscar(d, id), campos), texto, atras && (d => {
     const p = buscar(d, id);
-    if (Object.keys(campos).some(c => (p[c] ?? false) !== campos[c])) throw new Error(CAMBIO);
+    if (Object.keys(campos).some(c => JSON.stringify(p[c] ?? false) !== JSON.stringify(campos[c]))) throw new Error(CAMBIO);
     Object.assign(p, atras);
   }));
 }
+/* Da o quita una toma del horario. Deshacer solo si nadie la cambió después. */
+export function tomar(p, t, k) {
+  const { id } = p, tid = t.id, dada = d => !!buscar(d, id).tratamientos?.find(x => x.id === tid)?.tomas.some(x => x.k === k), antes = t.tomas.some(x => x.k === k);
+  const pasar = de => d => { if (dada(d) !== de) throw new Error(CAMBIO); const q = buscar(d, id); Object.assign(q, marcarToma(q, tid, k)); };
+  return intentar(pasar(antes), antes ? T`Se quitó la toma de las ${k.slice(11)} de ${p.nombre}.` : T`${nombreTrat(t)} dado a ${p.nombre}, toma de las ${k.slice(11)}.`, pasar(!antes));
+}
+/* Camas, agenda y pases: listas que van junto a la de pacientes. */
+export const cambiarLista = (clave, fn, texto) => {
+  let antes, despues;
+  return intentar(d => { antes = d[clave]; d[clave] = fn(structuredClone(antes ?? [])); despues = JSON.stringify(d[clave]); }, texto, d => {
+    if (JSON.stringify(d[clave]) !== despues) throw new Error(CAMBIO); if (antes === undefined) delete d[clave]; else d[clave] = antes;
+  });
+};
+/* Cierra la base con su contraseña. Antes se guarda lo que esté a medias, como al cerrar la ventana. */
+export function bloquear() { dispatchEvent(new Event('pagehide')); if (programa?.bloquear()) location.reload(); }
 /* `fn` recibe los medicamentos recién leídos del disco y devuelve cómo quedan. */
 export function cambiarMeds(id, fn, texto) {
   let antes, despues;
@@ -69,7 +86,7 @@ export function mirarRescates() {
 export function borrarPaciente(p) {
   const copia = $state.snapshot(p);
   if (!programa) try { disco.setItem(BORRADO, JSON.stringify({ cuando: new Date().toISOString(), paciente: copia })); } catch { avisar(T`No se borró: ` + NOESCRIBE); return false; }
-  apuntar(b => { delete b.med?.[copia.id]; });
+  apuntar(b => { delete b.med?.[copia.id]; delete b.evo?.[copia.id]; });
   return intentar(d => { d.pacientes = d.pacientes.filter(x => x.id !== copia.id); }, T`${copia.nombre} se borró. ${programa ? T`Se puede recuperar` : T`Queda 30 días`} en Copias.`, d => { if (!d.pacientes.some(x => x.id === copia.id)) d.pacientes.push(copia); });
 }
 export function recuperarBorrado(b) {
@@ -115,7 +132,7 @@ export async function elegirArchivo() {
     return '';
   } catch (x) { return x.name === 'AbortError' ? '' : T`No se pudo activar el respaldo automático.`; }
 }
-const ponerEstado = x => { e.archivo = x.carpeta; e.archivoError = x.error; e.archivoHora = x.hora; };
+export const ponerEstado = x => { e.cifrada = x.cifrada; e.admiteCifrado = x.admiteCifrado; e.archivo = x.carpeta; e.archivoError = x.error; e.archivoHora = x.hora; };
 export async function reconectar() {
   if (programa) { ponerEstado(await programa.respaldar()); return; }
   try { await archivo?.requestPermission({ mode: 'readwrite' }); } catch { /* lo informa respaldar */ }
@@ -138,14 +155,17 @@ export async function guardarArchivo(nombre, contenido, tipo, dicho) {
   return { nombre, error: '', bajada: true };
 }
 /* La fecha de la copia se apunta solo cuando el archivo quedó cerrado. */
-export async function guardarCopia() {
-  const r = await guardarArchivo(`copia-pacientes-${hoy()}.json`, JSON.stringify({ ...$state.snapshot(e.datos), ultimaCopia: hoy(), copiaHecha: new Date().toISOString() }), 'application/json', T`Copia de pacientes`);
+export async function guardarCopia(password) {
+  const contenido = JSON.stringify({ ...$state.snapshot(e.datos), ultimaCopia: hoy(), copiaHecha: new Date().toISOString() });
+  const r = await guardarArchivo(`copia-pacientes-${hoy()}${password?'-aes':''}.json`, password ? await proteger(contenido,password) : contenido, 'application/json', T`Copia de pacientes`);
   if (r.error || !r.nombre) return r;
   try { guardar(d => { d.ultimaCopia = hoy(); }); } catch { r.error = T`La copia se guardó, pero ${programa ? T`la laptop` : T`el navegador`} no deja escribir en la lista. No cierres sin comprobar la copia.`; }
   return r;
 }
 /* Devuelve el error, o '' si quedó escrita. Antes de tocar nada, lo que había queda guardado aparte. */
 export function restaurar(d) {
+  /* Una copia anterior a la 3.0 no trae camas, agenda ni pases: se conservan los de ahora. */
+  if (!e.roto) for (const c of ['unidades', 'agenda', 'guardias']) if (!(c in d) && e.datos[c]) d = { ...d, [c]: $state.snapshot(e.datos[c]) };
   let previa = null, escrito = '';
   const poner = x => { disco.setItem(LLAVE, JSON.stringify(x)); escrito = disco.getItem(LLAVE); e.roto = ''; e.datos = x; respaldar(); };
   try {
@@ -162,6 +182,7 @@ export function restaurar(d) {
 
 export async function iniciar() {
   let escrito = null;
+  if (programa) { e.seguridad = programa.seguridad(); if (!e.seguridad.abierta) { e.cerrada = true; return; } }
   try {
     escrito = disco.getItem(LLAVE);
     if (escrito === null) disco.setItem(LLAVE, JSON.stringify(e.datos));
@@ -169,9 +190,9 @@ export async function iniciar() {
   if (escrito !== null) try { e.datos = leer(escrito); } catch { e.roto = T`No se pudo leer la lista guardada. Abre «Copias» y restaura una.`; }
   addEventListener('storage', x => { if (x.key === LLAVE && x.newValue) try { e.datos = leer(x.newValue); respaldar(); } catch { /* se conserva lo que hay */ } });
   mirarRescates();
-  setInterval(() => { e.hoy = hoy(); }, 20000);
-  document.addEventListener('visibilitychange', () => { e.hoy = hoy(); });
-  if (programa) { const x = programa.estado(); ponerEstado(x); programa.alCambiarEstado(ponerEstado); if (x.aviso) e.recuperada = x.aviso; return; }
+  setInterval(() => { e.hoy = hoy(); e.ahora = ahora(); }, 20000);
+  document.addEventListener('visibilitychange', () => { e.hoy = hoy(); e.ahora = ahora(); });
+  if (programa) { const x = programa.estado(); ponerEstado(x); programa.alCambiarEstado(ponerEstado); programa.alQuedarInactiva(() => { if (e.seguridad.cifrada) bloquear(); }); if (x.aviso) e.recuperada = x.aviso; return; }
   if (!e.puedeArchivo) return;
   archivo = await base('readonly', s => s.get('archivo')).catch(() => null) || null;
   if (!archivo) return;

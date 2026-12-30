@@ -1,21 +1,29 @@
-/* Verde palma, rojo hibisco y amarillo sol. */
-:root{color-scheme:light;--fondo:#e7efea;--hoja:#fff;--tinta:#12312a;--suave:#48635a;--linea:#c6d6ce;--borde:#6c867c;--nivel:#bfe0d1;--larga:#f4b3c1;--barra-larga:#f4b3c1;--en-larga:#4d0a20;--muy:#b81f48;
---palma:#14594a;--en-palma:#fff;--hibisco:#b81f48;--en-hibisco:#fff;--banda:#114d40;--banda-texto:#f1faf5;--banda-suave:#b5d9ca;--sol:#f7c04a;--en-sol:#2b2003;--salen:#d3e7dd;
---cifra:Bahnschrift,"DIN Alternate","Arial Narrow",sans-serif}
-:root[data-tema=noche]{color-scheme:dark;--fondo:#0d1d19;--hoja:#18302a;--tinta:#e5f1ec;--suave:#a9c2b8;--linea:#2b4a41;--borde:#6d8d82;--nivel:#235446;--larga:#6b2a3c;--barra-larga:#c9798f;--en-larga:#ffe3e9;--muy:#b32a52;
---palma:#8fd3b7;--en-palma:#0d2a22;--hibisco:#ff93aa;--en-hibisco:#fff;--banda:#0a3329;--salen:#12382e}
+/* Pacientes de Yaydeling 3: superficies claras y quietas; el color solo habla de los días. */
+@font-face{font-family:"Inter Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format("woff2-variations")}
+:root{color-scheme:light;--fondo:#f4f6f8;--hoja:#fff;--alza:#fafbfc;--tinta:#152430;--suave:#51626f;--linea:#e0e6eb;--borde:#8797a3;
+--nivel:#d3ece8;--larga:#fdeccb;--barra-larga:#efb04a;--en-larga:#6b3a05;--muy:#a52948;--barra:#4fae9f;
+--palma:#00706a;--en-palma:#fff;--hibisco:#a52948;--en-hibisco:#fff;--banda:#12302f;--banda-texto:#f0f8f6;--banda-suave:#a9c9c4;--sol:#f7c04a;--en-sol:#2b2003;--salen:#e4f2f0;
+--serie1:#008a7c;--serie2:#7c5cd6;--sombra:0 1px 2px #15243010,0 2px 8px #1524300a;--sombra2:0 4px 10px #1524301a,0 16px 40px #15243026;
+--cifra:"Inter Variable","Segoe UI",system-ui,sans-serif;--curva:cubic-bezier(.2,.8,.2,1)}
+:root[data-tema=noche]{color-scheme:dark;--fondo:#0f171f;--hoja:#16202a;--alza:#1b2733;--tinta:#e6eef5;--suave:#a3b4c2;--linea:#283642;--borde:#6e8292;
+--nivel:#1d4742;--larga:#4b3715;--barra-larga:#c98d32;--en-larga:#ffe0a8;--muy:#9c2b48;--barra:#3f9688;
+--palma:#5fd3c4;--en-palma:#062b28;--hibisco:#ff93aa;--banda:#0b2322;--salen:#14302e;--serie1:#25a596;--serie2:#9a82ea;--sombra:0 1px 2px #0004;--sombra2:0 4px 10px #0006,0 16px 40px #0008}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
-h1,h2,p{margin:0}h1,h2{font-family:var(--cifra);font-weight:600;line-height:1.15}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:15.5px/1.45 var(--cifra);font-feature-settings:"cv11","ss03";-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}h1,h2,h3{font-weight:650;line-height:1.2;letter-spacing:-.012em}h3{margin:0}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--borde);background:var(--hoja);border-radius:6px;padding:8px 14px}
-button:hover{border-color:var(--palma)}
+button{cursor:pointer;border:1px solid var(--borde);background:var(--hoja);border-radius:8px;padding:8px 14px;transition:background-color .12s,border-color .12s,transform .12s var(--curva)}button:active:not(:disabled){transform:scale(.975)}button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled){border-color:var(--palma)}
+button.principal:hover:not(:disabled){background:color-mix(in srgb,var(--palma) 88%,var(--tinta))}
+button.plano{background:transparent;border-color:transparent;color:var(--suave)}button.plano:hover:not(:disabled){background:color-mix(in srgb,var(--tinta) 7%,transparent);border-color:transparent;color:var(--tinta)}
 button.principal{background:var(--palma);border-color:var(--palma);color:var(--en-palma);font-weight:600}
 button.sol{background:var(--sol);border-color:var(--sol);color:var(--en-sol);font-weight:600}
 button.peligro{color:var(--hibisco)}
-:focus-visible{outline:3px solid var(--sol);outline-offset:1px;box-shadow:0 0 0 5px var(--tinta)}
-input,textarea{width:100%;color:var(--tinta);border:1px solid var(--borde);border-radius:6px;background:var(--hoja);padding:8px 11px}
+:focus-visible{outline:2.5px solid var(--palma);outline-offset:2px}
+input,textarea,select{width:100%;color:var(--tinta);border:1px solid var(--borde);border-radius:8px;background:var(--hoja);padding:8px 11px;transition:border-color .12s}
+select{font:inherit;padding-block:8px}input[type=checkbox],input[type=radio]{width:19px;height:19px;flex:none;accent-color:var(--palma);padding:0;margin:0;cursor:pointer}
+input:hover,textarea:hover,select:hover{border-color:var(--tinta)}
 textarea{resize:vertical;min-height:68px;display:block}
 ::placeholder{color:var(--suave);opacity:1}
 .error{color:var(--hibisco);font-weight:600}.suave{color:var(--suave)}
@@ -26,9 +34,27 @@ textarea{resize:vertical;min-height:68px;display:block}
 .campos label{font-size:15px;font-weight:600;min-width:0}.campos label input,.campos label textarea{margin-top:2px;font-weight:400;font-size:17px;padding-block:5px}
 .campos label .error{font-size:14px;display:block}.campos textarea{min-height:0;field-sizing:content;max-height:150px}
 .campos .frase{font-size:14px;color:var(--suave);margin-top:-4px}
-.nota{background:var(--salen);color:var(--tinta);border-radius:6px;padding:7px 11px;font-size:14.5px}
+.nota{background:var(--salen);color:var(--tinta);border-radius:8px;padding:8px 12px;font-size:14px}
 [aria-invalid=true]{border:2px solid var(--hibisco)}
 /* En el programa la banda verde hace de barra de la ventana: se arrastra por ella. */
 button,input,textarea,select,dialog,aside,.aviso{-webkit-app-region:no-drag}
+/* Piezas comunes de las pantallas nuevas */
+.pagina{flex:1;min-width:0;overflow:auto;padding:18px 24px 80px}
+.caja{background:var(--hoja);border:1px solid var(--linea);border-radius:14px;padding:16px 18px;box-shadow:var(--sombra)}
+.caja>h2,.caja>header h2{font-size:16px}
+.pastilla{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--tinta) 8%,transparent);white-space:nowrap}
+.pastilla.largo{background:var(--larga);color:var(--en-larga)}.pastilla.muy{background:var(--muy);color:#fff}.pastilla.bien{background:var(--nivel)}
+.segmento{display:inline-flex;background:color-mix(in srgb,var(--tinta) 7%,transparent);border-radius:9px;padding:3px;gap:2px}
+.segmento button{border:0;background:transparent;border-radius:7px;padding:5px 12px;font-size:14px;color:var(--suave)}.segmento button[aria-pressed=true],.segmento button[aria-selected=true]{background:var(--hoja);color:var(--tinta);font-weight:600;box-shadow:var(--sombra)}
+.vacio2{text-align:center;color:var(--suave);padding:34px 16px}.vacio2 button{margin-top:12px}
+dialog{border:0;border-radius:16px;padding:22px 24px 24px;width:min(560px,94vw);max-height:94vh;overflow:auto;background:var(--hoja);color:inherit;box-shadow:var(--sombra2)}dialog::backdrop{background:#0a1720a6}
+dialog>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}dialog>header h2{font-size:22px}
+@media(prefers-reduced-motion:no-preference){
+dialog[open]{animation:abre .22s var(--curva)}dialog[open]::backdrop{animation:vela .22s}
+.pagina{animation:entra .26s var(--curva)}
+@keyframes abre{from{opacity:0;transform:translateY(10px) scale(.985)}}@keyframes vela{from{opacity:0}}@keyframes entra{from{opacity:0;transform:translateY(6px)}}
+}
+@media(max-width:760px){.pagina{overflow:visible;padding-inline:12px}}
 @page{size:A4 landscape;margin:12mm 12mm 14mm}
+@page vertical{size:A4 portrait;margin:14mm 14mm 16mm}
 @media print{html,body{height:auto;background:#fff}.todo,dialog,.aviso{display:none!important}}

@@ -1,0 +1,53 @@
+name: Compilaciones de prueba para Windows
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        destino: [electron, tauri]
+    defaults:
+      run:
+        working-directory: codigo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - if: matrix.destino == 'electron'
+        run: Copy-Item dist/index.html programa/index.html
+      - if: matrix.destino == 'electron'
+        run: npm ci
+        working-directory: codigo/programa
+      - if: matrix.destino == 'electron'
+        run: npm run prueba:escritorio
+        working-directory: codigo/programa
+      - if: matrix.destino == 'electron'
+        run: npm run portatil
+        working-directory: codigo/programa
+      - if: matrix.destino == 'electron'
+        run: npm run instalador
+        working-directory: codigo/programa
+      - if: matrix.destino == 'tauri'
+        run: cargo test
+        working-directory: codigo/src-tauri
+      - if: matrix.destino == 'tauri'
+        run: npx --yes @tauri-apps/cli@2 build
+      - if: matrix.destino == 'tauri'
+        run: npm run prueba:tauri
+        working-directory: codigo/programa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prueba-${{ matrix.destino }}
+          if-no-files-found: error
+          path: |
+            codigo/programa/salida/*.exe
+            codigo/programa/salida/portatil/*.exe
+            codigo/src-tauri/target/release/yaydeling.exe
+            codigo/src-tauri/target/release/bundle/nsis/*.exe

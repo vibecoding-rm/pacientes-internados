@@ -1,7 +1,7 @@
 {
  "name": "pacientes-yaydeling",
  "productName": "Pacientes de Yaydeling",
- "version": "1.1.0",
+ "version": "3.0.0",
  "description": "Pacientes internados, sin internet",
  "author": "Pacientes de Yaydeling",
  "private": true,
@@ -12,6 +12,9 @@
  },
  "scripts": {
   "start": "electron .",
+  "prueba:escritorio": "electron prueba-escritorio.cjs --prueba",
+  "prueba:tauri": "node prueba-tauri.cjs",
+  "portatil": "node portatil.cjs",
   "test": "node --test datos.test.cjs",
   "instalador": "electron-builder --win nsis --x64 --publish never"
  },
@@ -28,6 +31,8 @@
    "principal.cjs",
    "puente.cjs",
    "datos.cjs",
+   "cripto.cjs",
+   "usb.cjs",
    "index.html",
    "icono.png"
   ],

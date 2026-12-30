@@ -68,11 +68,11 @@
 </aside>
 
 <style>
-  aside{width:410px;flex:none;background:var(--hoja);color:var(--tinta);display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--linea)}
+  aside{width:430px;flex:none;background:var(--hoja);color:var(--tinta);display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--linea)}
   header{flex:none;display:flex;align-items:center;gap:16px;background:var(--nivel);padding:7px 18px 8px;transition:background-color .3s}
   header.largo{background:var(--larga);color:var(--en-larga)}header.muy{background:var(--muy);color:#fff}
   header button{align-self:flex-start;background:transparent;color:inherit;border-color:currentColor;padding:2px 11px;font-size:14.5px}
-  .dias{font-family:var(--cifra);text-align:center;line-height:1;font-size:16px;min-width:44px}  .dias b{display:block;font-size:44px;font-weight:600;line-height:.95;font-variant-numeric:tabular-nums}
+  .dias{text-align:center;line-height:1;font-size:16px;min-width:44px}  .dias b{display:block;font-size:44px;font-weight:600;line-height:.95;font-variant-numeric:tabular-nums}
   h2{flex:1;min-width:0;font-size:24px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   form{flex:1;min-height:0;display:flex;flex-direction:column}
   .cuerpo{flex:1;min-height:0;overflow:auto;padding:10px 18px}

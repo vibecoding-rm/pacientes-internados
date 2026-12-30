@@ -55,7 +55,7 @@
   .pie{margin-top:12px;color:var(--banda-texto);font-size:15px;min-height:44px}
   .horizonte{position:absolute;z-index:-1;inset:auto 0 0;height:27vh;display:flex;gap:6px;align-items:flex-end;padding:0 6px}
   .horizonte i{flex:1;border-radius:7px 7px 0 0;transform-origin:bottom}
-  .t1{background:#1c6453}.t2{background:#26755f}.t3{background:#5aa78a}.t4{background:#a52a4d}
+  .t1{background:#1d4e4b}.t2{background:#27635e}.t3{background:#4fae9f}.t4{background:#a52a4d}
   .astro{position:absolute;z-index:-2;left:53%;bottom:8vh;width:min(24vh,230px);aspect-ratio:1;border-radius:50%;background:var(--sol)}
   .astro.luna{background:#dcebe4;box-shadow:inset 16px -9px 0 #bcd5ca}
   @media(prefers-reduced-motion:no-preference){
