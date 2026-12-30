@@ -14,9 +14,17 @@ async function arrancar(c, ...mas) {
   const puerto = await libre(), inicio = Date.now(), errores = [];
   const hijo = spawn(exe, ['--prueba', `--datos=${c.perfil}`, ...mas, ...(c.antes ? [`--antes=${c.antes}`] : []), ...(c.usb ? [`--usb=${c.usb}`, `--fuera=${c.fuera}`] : [])], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto} --disable-features=CalculateNativeWinOcclusion` }, stdio: 'inherit' });
   const salida = new Promise(r => hijo.on('exit', r));
-  let pagina;
-  for (let i = 0; i < 200 && !pagina; i++) { await duerme(50); pagina = await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.json()).then(l => l.find(x => x.type === 'page' && x.url.startsWith('http://tauri.localhost')), () => null); }
-  if (!pagina) { hijo.kill(); throw new Error('El programa no abrió su página'); }
+  let pagina; /* en una máquina recién instalada, el primer arranque de WebView2 puede tardar mucho */
+  while (!pagina && hijo.exitCode === null && Date.now() - inicio < 60000) { await duerme(50); pagina = await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.json()).then(l => l.find(x => x.type === 'page' && x.url.startsWith('http://tauri.localhost')), () => null); }
+  if (!pagina) {
+    const mira = (cmd, a) => { try { return execFileSync(cmd, a, { encoding: 'utf8' }); } catch (x) { return String(x.message); } };
+    console.error('Salida:', hijo.exitCode, '| páginas:', await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.text(), x => String(x.cause ?? x)));
+    console.error(mira('tasklist', ['/V', '/FO', 'CSV', '/FI', 'IMAGENAME eq yaydeling.exe']), 'WebView2:', mira('tasklist', ['/FI', 'IMAGENAME eq msedgewebview2.exe']));
+    console.error('Perfil:', fs.readdirSync(c.perfil, { recursive: true }).slice(0, 25).join(', '));
+    console.error(mira('reg', ['query', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', '/v', 'pv']));
+    hijo.kill(); throw new Error('El programa no abrió su página');
+  }
+  if (process.env.GITHUB_ACTIONS) console.log(`· página en ${Date.now() - inicio} ms`);
   const ws = new WebSocket(pagina.webSocketDebuggerUrl), espera = new Map(); let n = 0, cogida;
   await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
   ws.onmessage = ({ data }) => {
@@ -53,7 +61,7 @@ module.exports = { arrancar, duerme };
 
 if (require.main === module) (async () => {
   const c = preparar(); let t;
-  const limite = setTimeout(() => { console.error('Tiempo agotado'); t?.hijo.kill(); process.exitCode = 1; }, 100000);
+  const limite = setTimeout(() => { console.error('Tiempo agotado'); t?.hijo.kill(); process.exitCode = 1; }, process.env.GITHUB_ACTIONS ? 300000 : 100000);
   try {
     t = await arrancar(c);
     const pasos = await recorrer(c, t);
