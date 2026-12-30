@@ -51,7 +51,7 @@ Desde codigo con Node 24 usa npm ci, npm test y npm run build. node demo.mjs gen
 Hace falta Rust estable con MSVC, las herramientas C++ de Visual Studio, WebView2 y Node 24. Desde codigo, tras npm ci:
 
 - `npx --yes @tauri-apps/cli@2 build --no-bundle` deja el programa en `src-tauri/target/release/yaydeling.exe`.
-- `cargo test`, desde src-tauri, prueba la base, el cifrado y las claves de Windows.
+- `cargo test`, desde src-tauri, prueba la base, el cifrado y las claves de Windows. Antes hace falta `npm run build` y `node laboratorio.mjs`, desde codigo.
 - `npm run prueba:tauri`, desde programa, le hace el mismo recorrido que a Electron (`recorrido.cjs`) y luego abre su base con el código de Electron.
 
 - `npx --yes @tauri-apps/cli@2 build`, sin `--no-bundle`, crea además el instalador en `src-tauri/target/release/bundle/nsis`. La primera vez descarga NSIS del GitHub de Tauri.

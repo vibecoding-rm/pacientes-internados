@@ -35,6 +35,8 @@ jobs:
         run: npm run instalador
         working-directory: codigo/programa
       - if: matrix.destino == 'tauri'
+        run: node laboratorio.mjs # la página que Rust lleva dentro: sin ella no compila
+      - if: matrix.destino == 'tauri'
         run: cargo test
         working-directory: codigo/src-tauri
       - if: matrix.destino == 'tauri'
