@@ -388,6 +388,7 @@ export default {
  "Grave": "Grave",
  "Vigilar": "Observar",
  "Alergias": "Alergias",
+  "Dirección": "Endereço",
  "No hay nadie internado": "Não há ninguém internado",
  "Tamaño": "Tamanho",
  "Tarjetas": "Cartões",

@@ -19,7 +19,7 @@
     const l = e.datos.pacientes.filter(p => digitos(p.cpf) === digitos(b.cpf));
     return l.find(p => !p.alta) || l.sort((x, y) => y.alta.localeCompare(x.alta))[0] || null;
   });
-  const usar = p => { b.nombre = p.nombre; b.edad = String(p.edad); b.cpf = p.cpf; };
+  const usar = p => { b.nombre = p.nombre; b.edad = String(p.edad); b.cpf = p.cpf; if (p.direccion) b.direccion = p.direccion; };
   $effect(() => { if (innerWidth > 760 || !primera) caja.focus({ preventScroll: true }); });
   const mira = c => { errores[c] = c === 'medicamento' ? (bien ? med.error : '') : revisar(c, String(b[c]).trim(), {}, e.hoy); return errores[c]; };
   function enviar(x) {
@@ -59,6 +59,7 @@
       {#if digitos(b.cpf).length === 11 && !cpfValido(b.cpf)}<p class="c6 nota">{T`Revisa el CPF: los números no cuadran.`}</p>
       {:else if delCpf && !delCpf.alta}<p class="c6 nota">{T`Este CPF ya está en la ficha de ${delCpf.nombre}, que sigue internado.`}</p>
       {:else if delCpf}<div class="c6 nota volvio"><span>{T`${delCpf.nombre} ya estuvo aquí, con alta el ${fechaCorta(delCpf.alta)}.`}</span>{#if normal(b.nombre) !== normal(delCpf.nombre)}<button type="button" onclick={() => usar(delCpf)}>{T`Usar sus datos`}</button>{/if}</div>{/if}
+      <label class="c6">{T`Dirección`}<input maxlength="300" bind:value={b.direccion} {...atributos('direccion')}></label>
       <label class="c6">{T`Diagnóstico`}<textarea rows="1" maxlength="3000" bind:value={b.diagnostico} {...atributos('diagnostico')}></textarea></label>
       <label class="c6">{T`Medicamento que se le dio`}<input maxlength="300" bind:value={b.medicamento} {...atributos('medicamento')}>{@render err('medicamento')}</label>
       {#if separarFecha(b.medicamento, e.hoy).texto && !errores.medicamento && bien}<p class="c6 frase">{med.error || (med.fecha ? T`Se anotará con fecha de ${cuando(med.fecha, e.hoy)}.` : T`Quedará sin fecha. Si la sabes, ponla delante: 28/12 dipirona.`)}</p>{/if}

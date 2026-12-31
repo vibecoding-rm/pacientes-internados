@@ -95,7 +95,7 @@ if (require.main === module) (async () => {
     t = await arrancar(c, '--en-blanco'); await duerme(1500);
     assert.equal(await t.run(() => !!document.querySelector('.carta')), false);
     for (let i = 0; i < 400 && !await t.run(() => !!document.querySelector('.carta')).catch(() => false); i++) await duerme(50);
-    assert.equal(await t.run(() => document.querySelectorAll('.carta').length), 2); pasos.push('se recupera de una página en blanco');
+    assert.equal(await t.run(() => document.querySelectorAll('.carta').length), 3); pasos.push('se recupera de una página en blanco');
     t.run(() => window.programa.cerrar()).catch(() => {}); await t.salida;
 
     /* Con una USB que tarda 2 segundos, la pantalla sigue leyendo y guardando mientras copia. */
@@ -140,7 +140,7 @@ if (require.main === module) (async () => {
     try {
       assert.equal(db.seguridad().cifrada, true); assert.throws(() => db.leerLista(), /BLOQUEADA/);
       assert.equal(await db.abrirBoveda(FRASE), true);
-      const l = JSON.parse(db.leerLista()); assert.equal(l.pacientes.length, 2); assert.equal(l.pacientes[0].diagnostico, 'Último cambio');
+      const l = JSON.parse(db.leerLista()); assert.equal(l.pacientes.length, 3); assert.deepEqual(l.pacientes.map(p => p.direccion ?? '').sort(), ['', 'Avenida Inventada 45', 'Rua Inventada 123']); assert.equal(l.pacientes[0].diagnostico, 'Último cambio');
       assert.equal(l.guardias.length, 1); assert.equal(l.unidades.length, 1); assert.ok(db.historial('demo').length > 3); assert.ok(db.borrados().some(x => x.paciente.nombre === 'Copia Antigua'));
       db.escribirLista(JSON.stringify(l)); assert.equal(await db.quitarCifrado(FRASE).then(x => x.length), 0);
     } finally { db.cerrar(); }

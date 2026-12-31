@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- **Dirección** del paciente, en «Paciente nuevo» y en la pestaña Datos. Sale en el resumen impreso y en el Excel, y se puede buscar. No aparece en la pizarra, la lista impresa ni el pase de guardia. Con contraseña, se cifra. Las listas anteriores se abren igual.
+
 ## 3.0.0
 
 ### Pantallas nuevas

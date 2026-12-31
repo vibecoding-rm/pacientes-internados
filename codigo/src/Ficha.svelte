@@ -16,7 +16,7 @@
     const falta=pendientes.filter((_,j)=>i!==j).join('; ');
     if(cambiar(p.id,{falta},T`Cambio guardado en ${p.nombre}`,{falta:p.falta})) v.falta=falta;
   }
-  const campos = ['nombre', 'edad', 'cpf', 'cama', 'ingreso', 'diagnostico', 'falta', 'alergias', 'alta'], FECHAS = ['ingreso', 'alta'];
+  const campos = ['nombre', 'edad', 'cpf', 'direccion', 'cama', 'ingreso', 'diagnostico', 'falta', 'alergias', 'alta'], FECHAS = ['ingreso', 'alta'];
   /* Se crea de nuevo con cada paciente ({#key} en App), así nada pasa de uno a otro. */
   let v = $state(untrack(() => Object.fromEntries(campos.map(c => [c, String(p[c] ?? '')]))));
   let errores = $state({}), seguro = $state(false), errMed = $state(''), titulo, cajaMed, hoja;
@@ -196,13 +196,14 @@
       <label class="c3">CPF<input inputmode="numeric" maxlength="14" autocomplete="off" bind:value={v.cpf} {...atributos('cpf')} oninput={() => { tocado.cpf = true; v.cpf = formatoCpf(v.cpf); }}></label>
       {#if ocupa}<p class="c6 nota">{T`«${camaBien(v.cama)}» ya la tiene ${ocupa.nombre}.`}</p>{/if}
       {#if notaCpf}<p class="c6 nota">{notaCpf}</p>{/if}
+      <label class="c6">{T`Dirección`}<input maxlength="300" autocomplete="off" bind:value={v.direccion} {...atributos('direccion')}></label>
     </section>
     {#if programa}
       <details ontoggle={x => { if (x.currentTarget.open) versiones = programa.historial(p.id); }}><summary>{T`Versiones anteriores (últimas 30)`}</summary>
         {#each versiones ?? [] as h}
           <details><summary>{new Date(h.cuando).toLocaleString(LOC(), { dateStyle: 'short', timeStyle: 'short' })}</summary>
             <p>{[h.previa.nombre, verCama(h.previa.cama), fechaCorta(h.previa.ingreso) + (h.previa.alta ? ' – ' + fechaCorta(h.previa.alta) : '')].filter(Boolean).join(', ')}</p>
-            {#each [h.previa.diagnostico, h.previa.falta && T`Falta: ` + h.previa.falta, h.previa.medicamento].filter(Boolean) as x}<p class="previa">{x}</p>{/each}
+            {#each [h.previa.direccion && T`Dirección` + ': ' + h.previa.direccion, h.previa.diagnostico, h.previa.falta && T`Falta: ` + h.previa.falta, h.previa.medicamento].filter(Boolean) as x}<p class="previa">{x}</p>{/each}
           </details>
         {:else}<p>{T`Todavía no se ha cambiado nada.`}</p>{/each}
       </details>

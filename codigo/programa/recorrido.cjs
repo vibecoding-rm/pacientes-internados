@@ -40,7 +40,8 @@ async function recorrer({ perfil, usb, fuera }, { run, captura, errores }) {
     await toca('#p-medicacion'); await boton('Poner tratamiento');
     await pon('#c-medicacion form input[maxlength="120"]', 'Dipirona'); await pon('#c-medicacion form input[placeholder="500 mg"]', '500 mg'); await pon('#c-medicacion form select', '0');
     await boton('Guardar tratamiento'); await boton('Dar ahora');
-    let p = await demo(); assert.equal(p.alergias, 'Penicilina'); assert.equal(p.tratamientos[0].tomas.length, 1); assert.match(p.medicamento, /Dipirona 500 mg/); paso('alergias, tratamiento y toma');
+    await toca('#p-datos'); await pon('#c-datos input[name=direccion]', 'Rua Inventada 123'); await foto('direccion');
+    let p = await demo(); assert.equal(p.direccion, 'Rua Inventada 123'); assert.equal(p.alergias, 'Penicilina'); assert.equal(p.tratamientos[0].tomas.length, 1); assert.match(p.medicamento, /Dipirona 500 mg/); paso('alergias, tratamiento y toma');
     await toca('#p-evolucion'); await pon('#c-evolucion textarea', 'Mejor que ayer'); await pon('#c-evolucion .signos input', '120/80'); await boton('Guardar evolución');
     p = await demo(); assert.equal(p.evoluciones[0].texto, 'Mejor que ayer'); assert.equal(p.evoluciones[0].ta, '120/80'); await foto('ficha');
     await pon('#c-evolucion textarea', 'Nota sin guardar'); await toca('#p-resumen'); await boton('Cerrar', 'aside');
@@ -61,7 +62,7 @@ async function recorrer({ perfil, usb, fuera }, { run, captura, errores }) {
     await toca('[data-ir=pizarra]');
     const estado = await run(() => window.programa.elegirCarpeta()); assert.equal(estado.error, '');
     const archivo = path.join(usb, `pacientes-${hoy()}.json`); let copia = JSON.parse(fs.readFileSync(archivo, 'utf8'));
-    assert.equal(copia.agenda.length, 1); assert.equal(copia.pacientes.find(x => x.id === 'demo').alergias, 'Penicilina');
+    assert.equal(copia.agenda.length, 1); assert.equal(copia.pacientes.find(x => x.id === 'demo').alergias, 'Penicilina'); assert.equal(copia.pacientes.find(x => x.id === 'demo').direccion, 'Rua Inventada 123');
     assert.equal(await run(() => JSON.parse(window.programa.deDia(window.programa.dias()[0])).guardias.length), 1);
     fs.renameSync(usb, usb + '-fuera'); assert.ok((await run(() => window.programa.respaldar())).error);
     fs.renameSync(usb + '-fuera', usb); assert.equal((await run(() => window.programa.respaldar())).error, ''); paso('copia diaria, USB y reconexión');
@@ -95,7 +96,7 @@ async function recorrer({ perfil, usb, fuera }, { run, captura, errores }) {
     for (const i of [0, 1]) await run((i, v) => { const c = document.querySelectorAll('dialog[open] input[type=password]')[i]; c.value = v; c.dispatchEvent(new Event('input', { bubbles: true })); }, i, FRASE);
     await run(sola => { for (const c of document.querySelectorAll('dialog[open] form input[type=checkbox]')) { const quiero = sola || c === document.querySelector('dialog[open] form input[type=checkbox]'); if (c.checked !== quiero) c.click(); } }, false);
     await foto('contrasena'); await boton('Cifrar mi lista', 'dialog[open]'); await espera(() => window.programa.seguridad().cifrada && [...document.querySelectorAll('dialog[open] button')].some(b => b.textContent.trim() === 'Bloquear ahora'));
-    assert.deepEqual(legibles('Inventado', 'Penicilina', 'Dipirona', 'Radiograf', 'Vigilar fiebre'), [], 'nada legible en el disco');
+    assert.deepEqual(legibles('Inventado', 'Rua Inventada', 'Penicilina', 'Dipirona', 'Radiograf', 'Vigilar fiebre'), [], 'nada legible en el disco');
     if (WIN) assert.equal(JSON.parse(fs.readFileSync(archivo.replace('.json', '-aes.json'), 'utf8')).protegida, 1);
     await foto('seguridad'); paso('cifrado del disco, las copias y la USB');
 
@@ -108,6 +109,8 @@ async function recorrer({ perfil, usb, fuera }, { run, captura, errores }) {
 
     await run(() => { window.programa.escribir('idioma', 'pt'); location.reload(); }); await espera(() => document.documentElement.lang === 'pt-BR' && document.querySelector('.carta'));
     for (const v of ['inicio', 'camas', 'agenda', 'guardia', 'altas', 'pizarra']) { await toca(`[data-ir=${v}]`); await duerme(60); } await foto('portugues'); paso('las seis pantallas en portugués');
+    await toca('.principal.anota'); await pon('#n-nombre', 'Nova Inventada'); await pon('#n-direccion', 'Avenida Inventada 45'); await foto('nuevo'); await toca('.nuevo footer button');
+    await espera(() => JSON.parse(window.programa.leer('pacientes-internados-v2')).pacientes.some(x => x.nombre === 'Nova Inventada' && x.direccion === 'Avenida Inventada 45')); paso('paciente nuevo con dirección');
     assert.deepEqual(errores, []);
     if (process.env.GUARDAR) for (const f of fs.readdirSync(fuera)) fs.copyFileSync(path.join(fuera, f), path.join(process.env.GUARDAR, f));
   } catch (x) { await foto('fallo').catch(() => {}); console.error('Falló después de: ' + pasos.at(-1), errores); throw x; }

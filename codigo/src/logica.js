@@ -143,7 +143,7 @@ export function buscador(q) {
   const t = unir(q), numeros = /^[\d.\-\s]+$/.test(t) ? digitos(t) : '', palabras = t.split(/\s+/).filter(Boolean);
   return p => {
     if (!palabras.length || (numeros.length > 2 && digitos(p.cpf).includes(numeros))) return true;
-    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), normal(p.falta), normal(p.alergias), ...(p.evoluciones ?? []).map(x => normal(x.texto)), ...(p.tratamientos ?? []).map(t => normal(nombreTrat(t))), cama].join('\n');
+    const cama = camaIgual(p.cama), todo = [normal(p.nombre), normal(p.diagnostico), normal(p.medicamento), normal(p.falta), normal(p.alergias), normal(p.direccion), ...(p.evoluciones ?? []).map(x => normal(x.texto)), ...(p.tratamientos ?? []).map(t => normal(nombreTrat(t))), cama].join('\n');
     return palabras.every(w => /^cama\d/.test(w) ? cama.split(' ').includes(w) : todo.includes(w));
   };
 }
@@ -198,7 +198,7 @@ export function medDeEntrada(t, ingreso, h = hoy()) {
 export const paraLista = (l, h = hoy()) => ({ dentro: l.filter(p => !p.alta).sort((a, b) => diasDe(b, h) - diasDe(a, h) || a.nombre.localeCompare(b.nombre, 'es')), altas: l.filter(p => p.alta).sort((a, b) => b.alta.localeCompare(a.alta) || a.nombre.localeCompare(b.nombre, 'es')) });
 export function hojasExcel(l, h = hoy(), mas = {}) {
   const { dentro, altas } = paraLista(l, h), dias = p => Math.max(0, diasDe(p, h));
-  const quien = [[T`Nombre`, 30], [T`Edad`, 8], ['CPF', 17], [T`Cama`, 16], [T`Fecha de internación`, 14, 'fecha']], datos = p => [p.nombre, p.edad, p.cpf, p.cama, p.ingreso];
+  const quien = [[T`Nombre`, 30], [T`Edad`, 8], ['CPF', 17], [T`Dirección`, 34], [T`Cama`, 16], [T`Fecha de internación`, 14, 'fecha']], datos = p => [p.nombre, p.edad, p.cpf, p.direccion ?? '', p.cama, p.ingreso];
   const todos = [...dentro, ...altas], hojas = [
     { nombre: T`Internados`, columnas: [...quien, [T`Días al ${fechaCorta(h)}`, 13], [T`Puede salir`, 10], [T`Qué falta para salir`, 28], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: dentro.map(p => [...datos(p), dias(p), p.listo ? T`Sí` : '', p.falta ?? '', p.diagnostico, p.medicamento]) },
     { nombre: T`Altas`, columnas: [...quien, [T`Fecha de alta`, 14, 'fecha'], [T`Días internado`, 11], [T`Diagnóstico`, 34], [T`Medicamentos`, 48]], filas: altas.map(p => [...datos(p), p.alta, dias(p), p.diagnostico, p.medicamento]) },

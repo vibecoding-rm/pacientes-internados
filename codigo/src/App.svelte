@@ -24,7 +24,7 @@
   const MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260;
   const [enviar, recibir] = crossfade({ duration: MS, fallback: n => fade(n, { duration: MS }) });
   function leerBorrador() { const b = limpio(), g = borradores().nuevo; if (g) for (const c in b) if (typeof g[c] === 'string') b[c] = g[c]; return b; }
-  const limpio = () => ({ dia: e.hoy, nombre: '', edad: '', ingreso: e.hoy, cama: '', cpf: '', diagnostico: '', medicamento: '' });
+  const limpio = () => ({ dia: e.hoy, nombre: '', edad: '', ingreso: e.hoy, cama: '', cpf: '', direccion: '', diagnostico: '', medicamento: '' });
   let borrador = $state(leerBorrador()), nota = $state(''), fija = $state.raw(null), anotando = $state(false), ultimo = $state(''), busca = $state(''), vistaDe = $state('pizarra'), abierto = $state(null), encima = $state(''), nuevo = $state('');
   const verAltas = $derived(vistaDe === 'altas');
   let compacta = $state(false);
@@ -61,7 +61,7 @@
   const conAlta = $derived(e.datos.pacientes.length - dentro.length);
   const altasSemana = $derived(e.datos.pacientes.filter(p => p.alta && diasEntre(p.alta, e.hoy) < 7).length);
   const actual = $derived(e.datos.pacientes.find(p => p.id === abierto));
-  const aMedias = $derived(['nombre', 'edad', 'cama', 'cpf', 'diagnostico', 'medicamento'].some(c => borrador[c].trim()));
+  const aMedias = $derived(['nombre', 'edad', 'cama', 'cpf', 'direccion', 'diagnostico', 'medicamento'].some(c => borrador[c].trim()));
   /* El borrador se apunta con cada letra: ni un corte de luz lo pierde. Vacío, sigue la fecha de hoy. */
   let apuntado = false;
   $effect(() => {
@@ -76,7 +76,7 @@
 
   function anotar(d) {
     const t = c => d[c].trim(), id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const p = { id, nombre: t('nombre'), edad: t('edad') === '' ? '' : +d.edad, cpf: t('cpf'), ingreso: d.ingreso, cama: camaBien(d.cama), diagnostico: t('diagnostico'), medicamento: t('medicamento'), alta: '', listo: false, falta: '' };
+    const p = { id, nombre: t('nombre'), edad: t('edad') === '' ? '' : +d.edad, cpf: t('cpf'), direccion: t('direccion'), ingreso: d.ingreso, cama: camaBien(d.cama), diagnostico: t('diagnostico'), medicamento: t('medicamento'), alta: '', listo: false, falta: '' };
     if (!crear(p, T`${p.nombre} está en la pizarra.`, () => { ultimo = ''; })) return false;
     ultimo = T`${p.nombre} ya está en la pizarra, con ingreso ${p.ingreso === e.hoy ? T`hoy` : T`el ` + fechaCorta(p.ingreso)}.`;
     borrador = limpio(); busca = ''; nota = ''; anotando = true; nuevo = id;
@@ -89,7 +89,7 @@
   }
   /* Vuelve a internarse: ficha nueva con sus datos; la estancia anterior no se toca. */
   function reingreso(p) {
-    const d = { nombre: p.nombre, edad: String(p.edad), cpf: p.cpf };
+    const d = { nombre: p.nombre, edad: String(p.edad), cpf: p.cpf, direccion: p.direccion ?? '' };
     if (actual && !ficha.salir()) return;
     ultimo = ''; if (verAltas) vistaDe = 'pizarra'; busca = ''; anotando = true;
     if (aMedias) nota = T`Termina primero el paciente que estás anotando.`;

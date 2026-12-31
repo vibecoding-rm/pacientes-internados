@@ -24,6 +24,7 @@
       <div><dt>{T`Edad`}</dt><dd>{p.edad === '' ? '—' : plural(p.edad, T`año`, T`años`)}</dd></div><div><dt>CPF</dt><dd>{p.cpf || '—'}</dd></div><div><dt>{T`Cama`}</dt><dd>{verCama(p.cama) || '—'}</dd></div>
       <div><dt>{T`Ingreso`}</dt><dd>{fechaCorta(p.ingreso)}</dd></div><div><dt>{T`Alta`}</dt><dd>{p.alta ? fechaCorta(p.alta) : '—'}</dd></div>{#if p.pase?.estado}<div><dt>{T`Estado`}</dt><dd>{estado[p.pase.estado]}</dd></div>{/if}
     </dl>
+    {#if p.direccion}<p style="margin-bottom:8px"><b>{T`Dirección`}:</b> {p.direccion}</p>{/if}
     {#if p.alergias}<p class="alergia"><b>{T`Alergias:`}</b> {p.alergias}</p>{/if}
     <h2>{T`Diagnóstico`}</h2><p class="texto">{p.diagnostico || '—'}</p>
     {#if pendientesDe(p).length && !p.alta}<h2>{T`Qué falta para salir`}</h2><p>{pendientesDe(p).join(', ')}</p>{/if}

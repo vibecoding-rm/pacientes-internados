@@ -7,7 +7,7 @@ export type Tratamiento = { id: string; nombre: string; dosis: string; via: stri
 export type Evolucion = { id: string; cuando: string; texto: string; ta?: string; fc?: string; temp?: string; sat?: string };
 export type Estado = 'estable' | 'vigilar' | 'grave' | '';
 export type Pase = { estado: Estado; nota: string };
-export type Paciente = { id: string; nombre: string; edad: number | ''; cpf: string; cama: string; ingreso: string; alta: string; diagnostico: string; medicamento: string; listo: boolean; falta?: string;
+export type Paciente = { id: string; nombre: string; edad: number | ''; cpf: string; cama: string; ingreso: string; alta: string; diagnostico: string; medicamento: string; listo: boolean; falta?: string; direccion?: string;
   alergias?: string; tratamientos?: Tratamiento[]; evoluciones?: Evolucion[]; pase?: Pase };
 export type Unidad = { nombre: string; camas: string[] };
 export type Cita = { id: string; fecha: string; hora: string; tipo: string; titulo: string; paciente: string; hecho: boolean };
@@ -141,6 +141,7 @@ const estado = (x: unknown): Estado => x === 'estable' || x === 'vigilar' || x =
 export function repararPaciente<P extends Record<string, unknown>>(p: P): P {
   const q: Record<string, unknown> = { ...p };
   if ('alergias' in q) q.alergias = txt(q.alergias);
+  if ('direccion' in q) q.direccion = txt(q.direccion);
   if ('pase' in q) q.pase = obj(q.pase) ? { ...q.pase, estado: estado(q.pase.estado), nota: txt(q.pase.nota) } : { estado: '', nota: '' };
   if ('tratamientos' in q) q.tratamientos = lista(q.tratamientos).filter(t => txt(t.id) && txt(t.nombre)).map(t => ({ ...t, dosis: txt(t.dosis), via: txt(t.via), horas: Array.isArray(t.horas) ? [...new Set(t.horas.filter(esHora))].sort() : [],
     inicio: esMomento(t.inicio) ? t.inicio : '2000-01-01 00:00', fin: esMomento(t.fin) ? t.fin : '', tomas: lista(t.tomas).filter(x => esMomento(x.k)).map(x => ({ ...x, linea: txt(x.linea) })) }));

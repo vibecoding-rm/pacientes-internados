@@ -71,8 +71,9 @@ import { hojasExcel, paraLista } from './src/logica.js';
 import { libro } from './src/excel.js';
 import { writeFileSync } from 'node:fs';
 test('excel', () => {
-  const l = [P('a', { nombre: '=1+1 <b>&"', edad: '', cpf: '052.998.224-72', medicamento: '28/12/2026: dipi\nsuelto\u0001', listo: true }), P('b', { ingreso: '2026-11-01' }), P('c', { alta: '2026-12-10' })], h = hojasExcel(l, H);
-  assert.deepEqual(h.map(x => x.filas.length), [2, 1, 2]); assert.deepEqual(paraLista(l, H).dentro.map(p => p.id), ['b', 'a']); assert.equal(h[1].filas[0][6], 9);
+  const l = [P('a', { nombre: '=1+1 <b>&"', edad: '', cpf: '052.998.224-72', medicamento: '28/12/2026: dipi\nsuelto\u0001', listo: true }), P('b', { ingreso: '2026-11-01', direccion: 'Rua Inventada 123' }), P('c', { alta: '2026-12-10' })], h = hojasExcel(l, H);
+  assert.deepEqual(h.map(x => x.filas.length), [2, 1, 2]); assert.deepEqual(paraLista(l, H).dentro.map(p => p.id), ['b', 'a']); assert.equal(h[1].filas[0][7], 9);
+  assert.equal(h[0].columnas[3][0], 'Dirección'); assert.deepEqual(h[0].filas.map(f => f[3]), ['Rua Inventada 123', '']); for (const x of h) assert.ok(x.filas.every(f => f.length === x.columnas.length), x.nombre);
   writeFileSync('../prueba.xlsx', libro(h));
 });
 import pt from './src/pt.js'; import { T, ponerIdioma } from './src/idioma.js'; import { verCama, sugerirFalta } from './src/logica.js';

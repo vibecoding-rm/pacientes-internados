@@ -51,15 +51,15 @@ test('tramos de estancia: sin huecos ni repetidos con cualquier límite', () => 
 });
 test('lo nuevo mal escrito se repara y nunca impide abrir la lista', () => {
   const mal = { app: 'pacientes-internados', v: 2, umbral: 7, ultimaCopia: null, agenda: [{ id: 'x', fecha: '2026-02-31' }, { id: 'y', fecha: '2026-12-30', hora: 7 }, null], unidades: 'no', guardias: [{ id: 'g', cuando: 'ayer' }],
-    pacientes: [P('a', { tratamientos: [null, { id: 't', nombre: 'X', horas: ['8', '08:00'] }], evoluciones: {}, pase: 3, alergias: 5 })] };
+    pacientes: [P('a', { tratamientos: [null, { id: 't', nombre: 'X', horas: ['8', '08:00'] }], evoluciones: {}, pase: 3, alergias: 5, direccion: 7 })] };
   const r = leer(JSON.stringify(mal)); assert.deepEqual(r.agenda, [{ id: 'y', fecha: '2026-12-30', hora: '', tipo: '', titulo: '', paciente: '', hecho: false }]); assert.deepEqual([r.unidades, r.guardias], [[], []]);
-  assert.deepEqual(r.pacientes[0].tratamientos[0].horas, ['08:00']); assert.deepEqual([r.pacientes[0].evoluciones, r.pacientes[0].alergias, r.pacientes[0].pase], [[], '', { estado: '', nota: '' }]);
+  assert.deepEqual(r.pacientes[0].tratamientos[0].horas, ['08:00']); assert.equal(r.pacientes[0].direccion, ''); assert.deepEqual([r.pacientes[0].evoluciones, r.pacientes[0].alergias, r.pacientes[0].pase], [[], '', { estado: '', nota: '' }]);
   const vieja = leer(JSON.stringify({ app: 'pacientes-internados', v: 2, umbral: 7, ultimaCopia: null, pacientes: [P('a')] })); assert.deepEqual(vieja.pacientes, [P('a')]); assert.ok(!('agenda' in vieja));
 });
 test('comparar, buscar y Excel ven lo nuevo', () => {
   const a = P('a'), b = P('a', { evoluciones: [{ id: 'e', cuando: '2026-12-02 08:00', texto: 'Afebril' }], alergias: 'Penicilina', tratamientos: [TR()] });
   assert.equal(comparar([a], [b]).cambian.length, 1); assert.equal(comparar([a], [{ ...a, falta: '', evoluciones: [], listo: false }]).cambian.length, 0);
-  assert.ok(buscador('penicilina')(b) && buscador('afebril')(b) && buscador('dipirona')(b) && !buscador('penicilina')(a));
+  assert.ok(buscador('penicilina')(b) && buscador('afebril')(b) && buscador('dipirona')(b) && !buscador('penicilina')(a)); assert.ok(buscador('jardin')(P('a', { direccion: 'Rua Jardín 123' })));
   assert.equal(hojasExcel([a], '2026-12-30').length, 3); assert.deepEqual(hojasExcel([b], '2026-12-30', { agenda: [{ fecha: '2026-12-30', hora: '08:00', titulo: 'Eco', paciente: 'a', hecho: true }] }).slice(3).map(h => [h.nombre, h.filas.length]), [['Tratamientos', 1], ['Evolución', 1], ['Agenda', 1]]);
   assert.deepEqual(c.contar(['Neumonía', 'neumonia ', '', 'Otra'], normal), [{ texto: 'Neumonía', n: 2 }, { texto: 'Otra', n: 1 }]);
 });
