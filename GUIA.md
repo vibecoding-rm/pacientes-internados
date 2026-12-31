@@ -2,7 +2,7 @@
 
 ## Windows x64 · edición portátil de prueba
 
-Yaydeling-Prueba-x64.exe es la edición Electron 3.0.0 de evaluación. Ejecuta el archivo desde una carpeta local. Se descomprime temporalmente y mantiene su propio perfil de usuario, Yaydeling Prueba. No instala accesos directos ni importa automáticamente la base anterior. Los datos se conservan entre ejecuciones en el perfil de Windows. Borrar el ejecutable no borra los datos.
+Yaydeling-Prueba-x64.exe es la edición Electron 3.1.0 de evaluación. Ejecuta el archivo desde una carpeta local. Se descomprime temporalmente y mantiene su propio perfil de usuario, Yaydeling Prueba. No instala accesos directos ni importa automáticamente la base anterior. Los datos se conservan entre ejecuciones en el perfil de Windows. Borrar el ejecutable no borra los datos.
 
 El archivo no tiene firma digital. Verifica el SHA-256 con `Get-FileHash .\Yaydeling-Prueba-x64.exe`. Si el sistema bloquea el programa, respeta las políticas del equipo. No desactives las protecciones. No lo uses con datos reales. Usa siempre una carpeta de respaldo exclusiva para pruebas. Una carpeta compartida con la versión anterior podría sobrescribir sus copias del mismo día.
 
@@ -68,7 +68,7 @@ En Windows 11, con Node 24 y datos inventados: 42 pruebas de lógica, datos, cif
 
 Falta comprobar: Windows 10, impresión en papel, una USB física, EFS, el bloqueo de sesión por inactividad y una revisión del portugués por alguien nativo.
 
-En ordenadores limpios de GitHub (`windows.yml`, a mano desde Actions) se compilan los dos programas, se repiten sus recorridos y, en Windows Server 2022 y 2025, `prueba-instaladores.cjs` instala la 1.1.0, pone la 3.0 encima, instala Tauri, que trae la lista con contraseña sin tocar la original, y desinstala los dos conservando las listas. No son Windows 10 ni 11 normales.
+En ordenadores limpios de GitHub (`windows.yml`, a mano desde Actions) se compilan los dos programas, se repiten sus recorridos y, en Windows Server 2022 y 2025, `prueba-instaladores.cjs` instala la 1.1.0 o la 3.0.0, pone la versión de ahora encima, instala Tauri, que trae la lista con contraseña sin tocar la original, y desinstala los dos conservando las listas. No son Windows 10 ni 11 normales.
 
 En Tauri, en la misma computadora: 9 pruebas en Rust y el recorrido completo, más el cierre con la X a medio escribir, la apertura con la cuenta de Windows, una base de la 1.1.0, una base dañada, 500 pacientes, las ventanas de guardar y de elegir carpeta, el traspaso desde Electron (abierto, cerrado y con contraseña) y el instalador: instalar, recorrer lo instalado y desinstalar. A mano, con el ratón: arrastrar en la pizarra y en el mapa de camas, la ventana de imprimir con varias páginas y abrir el programa dos veces. También una USB lenta simulada y la recuperación de una página en blanco: esa página apareció dos veces en las pruebas al arrancar, no se pudo repetir en más de 160 arranques y no se conoce la causa. Arrastrar, abrirlo dos veces y el bloqueo a los 5 minutos justos se repiten en cada prueba automática; ahí el tiempo es simulado y Windows no se bloquea. Con Windows de verdad se vio bloquearse la computadora tras un rato largo sin tocarla y el programa siguió bien. Falta: esperar los 5 minutos reales, una USB física, una impresora de papel y Windows 10. Hasta entonces no sustituye al programa.
 

@@ -1,8 +1,9 @@
-/* Instala de verdad, como lo haría ella: la 1.1.0, la 3.0 encima, y después la de Tauri, que trae la lista.
+/* Instala de verdad, como lo haría ella: una versión anterior, la de ahora encima, y después la de Tauri, que trae la lista.
    Solo en una máquina de usar y tirar (GitHub Actions): en una computadora con pacientes cambiaría el programa instalado.
-     node prueba-instaladores.cjs <instalador 1.1.0> <instalador 3.0> <instalador Tauri>
+     node prueba-instaladores.cjs <instalador anterior> <instalador de ahora> <instalador Tauri>
    Para ensayarla sin instalar nada, con perfiles temporales y los programas ya sacados de sus instaladores:
-     node prueba-instaladores.cjs --ensayo <exe 1.1.0> <exe 3.0> <exe Tauri> */
+     node prueba-instaladores.cjs --ensayo <exe anterior> <exe de ahora> <exe Tauri>
+   La versión anterior se dice en ANTERIOR; si no, es la 1.1.0. */
 const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), net = require('node:net'), os = require('node:os'), crypto = require('node:crypto');
 const assert = require('node:assert/strict');
@@ -11,6 +12,7 @@ if (!ensayo && process.env.GITHUB_ACTIONS !== 'true') { console.error('Esta prue
 if (args.length !== 3) { console.error('Faltan los tres archivos.'); process.exit(2); }
 
 const [v11, v30, tauri] = args.map(a => path.resolve(a)), K = 'pacientes-internados-v2', FRASE = 'una frase inventada larga';
+const ANTES = (process.env.ANTERIOR ?? '1.1.0').replace(/^v/, ''), AHORA = require('./package.json').version;
 const duerme = ms => new Promise(r => setTimeout(r, ms));
 const libre = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yaydeling-instala-'));
@@ -69,13 +71,14 @@ const iguales = (l, d) => { assert.equal(d.pacientes.length, l.length); for (con
   try {
     if (!ensayo) instala(v11);
     const escribe = () => a.run((k, t) => window.programa.escribir(k, t), K, JSON.stringify({ app: 'pacientes-internados', v: 2, umbral: 7, ultimaCopia: null, pacientes: l }));
-    a = await abre(e11); await escribe(); l[0].diagnostico = 'Cambiado en la 1.1.0'; await escribe(); /* el cambio queda en el historial */
-    await duerme(500); await a.cierra(); paso(`1.1.0 instalada y con 3 pacientes inventados (${a.ms} ms)`);
+    a = await abre(e11); await escribe(); l[0].diagnostico = 'Cambiado en la ' + ANTES; await escribe(); /* el cambio queda en el historial */
+    await duerme(500); await a.cierra(); paso(`${ANTES} instalada y con 3 pacientes inventados (${a.ms} ms)`);
 
-    if (!ensayo) { instala(v30); assert.match(instalados(), /Pacientes de Yaydeling 3\.0\.0/); assert.doesNotMatch(instalados(), /Pacientes de Yaydeling 1\.1\.0/); }
+    if (!ensayo) { instala(v30); assert.ok(instalados().includes('Pacientes de Yaydeling ' + AHORA)); assert.ok(!instalados().includes('Pacientes de Yaydeling ' + ANTES)); }
     a = await abre(e30); iguales(l, await a.lista()); assert.ok((await a.run(() => window.programa.historial('a'))).length > 0);
+    l[0].direccion = 'Rua Inventada 123'; await escribe();
     await a.run(f => window.programa.cifrar(f, false), FRASE); assert.equal((await a.run(() => window.programa.seguridad())).cifrada, true); await a.cierra();
-    paso(`3.0 encima: la misma lista y su historial; se le pone contraseña (${a.ms} ms)`);
+    paso(`${AHORA} encima: la misma lista y su historial; se le ponen una dirección y contraseña (${a.ms} ms)`);
 
     const base = path.join(datosElectron, 'datos', 'pacientes.db'), antes = huella(base);
     if (!ensayo) { instala(tauri); assert.ok(fs.existsSync(exeTauri)); }

@@ -1,7 +1,7 @@
 {
  "name": "pacientes-yaydeling",
  "productName": "Pacientes de Yaydeling",
- "version": "3.0.0",
+ "version": "3.1.0",
  "description": "Pacientes internados, sin internet",
  "author": "Pacientes de Yaydeling",
  "private": true,

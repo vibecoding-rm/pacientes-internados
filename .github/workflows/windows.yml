@@ -48,7 +48,9 @@ jobs:
         run: cargo test
         working-directory: codigo/src-tauri
       - if: matrix.destino == 'tauri'
-        run: npx --yes @tauri-apps/cli@2 build
+        run: |
+          if (Test-Path src-tauri/target/release/bundle) { Remove-Item src-tauri/target/release/bundle -Recurse -Force } # la caché puede traer el instalador de otra versión
+          npx --yes @tauri-apps/cli@2 build
       - if: matrix.destino == 'tauri'
         uses: actions/cache/save@v4
         with:
@@ -69,13 +71,14 @@ jobs:
             codigo/src-tauri/target/release/yaydeling.exe
             codigo/src-tauri/target/release/bundle/nsis/*.exe
 
-  # En Windows recién instalado: la 1.1.0, la 3.0 encima, Tauri trayendo la lista y desinstalar.
+  # En Windows recién instalado: una versión publicada, la de ahora encima, Tauri trayendo la lista y desinstalar.
   instaladores:
     needs: compilar
     strategy:
       fail-fast: false
       matrix:
         windows: [windows-2022, windows-2025]
+        anterior: [v1.1.0, v3.0.0]
     runs-on: ${{ matrix.windows }}
     timeout-minutes: 15
     steps:
@@ -88,11 +91,12 @@ jobs:
           path: bajado
       - name: Instalar, actualizar, traspasar y desinstalar
         run: |
-          gh release download v1.1.0 --pattern '*.exe' --dir bajado/v11
-          $v11 = (Get-ChildItem bajado/v11 -Filter *.exe).FullName
-          $v30 = (Get-ChildItem bajado/prueba-electron -Recurse -Filter 'Instalar Pacientes.exe').FullName
+          gh release download ${{ matrix.anterior }} --pattern '*.exe' --dir bajado/anterior
+          $anterior = (Get-ChildItem bajado/anterior -Filter *.exe).FullName
+          $ahora = (Get-ChildItem bajado/prueba-electron -Recurse -Filter 'Instalar Pacientes.exe').FullName
           $tauri = (Get-ChildItem bajado/prueba-tauri -Recurse -Filter '*-setup.exe').FullName
-          node codigo/programa/prueba-instaladores.cjs $v11 $v30 $tauri
+          node codigo/programa/prueba-instaladores.cjs $anterior $ahora $tauri
           exit $LASTEXITCODE
         env:
           GH_TOKEN: ${{ github.token }}
+          ANTERIOR: ${{ matrix.anterior }}
